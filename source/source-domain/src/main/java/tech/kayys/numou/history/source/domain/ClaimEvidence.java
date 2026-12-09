@@ -5,16 +5,22 @@ import java.util.UUID;
 
 /** One explicit source-to-claim link; repeated or contradictory evidence is preserved, not collapsed. */
 public record ClaimEvidence(UUID id, HistoricalClaimId claimId, HistoricalSourceId sourceId,
- EvidenceRelation relation, EvidenceLocatorType locatorType, String locator, String excerpt, Instant recordedAt) {
+ long sourceRevision, EvidenceRelation relation, EvidenceLocatorType locatorType, String locator, String excerpt, Instant recordedAt) {
  public ClaimEvidence {
   Objects.requireNonNull(id,"evidence id"); Objects.requireNonNull(claimId,"claim id");
-  Objects.requireNonNull(sourceId,"source id"); Objects.requireNonNull(relation,"relation");
+  Objects.requireNonNull(sourceId,"source id"); if(sourceRevision<1) throw new IllegalArgumentException("source revision must be positive"); Objects.requireNonNull(relation,"relation");
   Objects.requireNonNull(locatorType,"locator type"); locator=required(locator,"locator",1000);
   excerpt=optional(excerpt,8000); Objects.requireNonNull(recordedAt,"recordedAt");
  }
+ public static ClaimEvidence create(HistoricalClaimId claimId,HistoricalSourceId sourceId,long sourceRevision,
+   EvidenceRelation relation,EvidenceLocatorType locatorType,String locator,String excerpt,Instant now) {
+  return new ClaimEvidence(UUID.randomUUID(),claimId,sourceId,sourceRevision,relation,locatorType,locator,excerpt,now);
+ }
+ /** Compatibility factory for callers explicitly referring to the initial source revision. */
+ @Deprecated(forRemoval=false)
  public static ClaimEvidence create(HistoricalClaimId claimId,HistoricalSourceId sourceId,EvidenceRelation relation,
    EvidenceLocatorType locatorType,String locator,String excerpt,Instant now) {
-  return new ClaimEvidence(UUID.randomUUID(),claimId,sourceId,relation,locatorType,locator,excerpt,now);
+  return create(claimId,sourceId,1,relation,locatorType,locator,excerpt,now);
  }
  private static String required(String v,String f,int max){if(v==null||v.isBlank())throw new IllegalArgumentException(f+" is required");String s=v.trim();if(s.length()>max)throw new IllegalArgumentException(f+" too long");return s;}
  private static String optional(String v,int max){if(v==null||v.isBlank())return null;String s=v.trim();if(s.length()>max)throw new IllegalArgumentException("excerpt too long");return s;}
