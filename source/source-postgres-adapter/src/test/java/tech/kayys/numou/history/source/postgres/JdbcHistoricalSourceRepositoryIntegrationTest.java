@@ -58,6 +58,15 @@ class JdbcHistoricalSourceRepositoryIntegrationTest {
   assertTrue(repository.appendEvidence(tenant,evidence));
   assertEquals(1,repository.listEvidence(tenant,claim.id(),20).size());
   assertEquals(archived.revision(),repository.listEvidence(tenant,claim.id(),20).get(0).sourceRevision());
+  assertThrows(IllegalStateException.class,()->repository.appendEvidence(tenant,
+   ClaimEvidence.create(claim.id(),source.id(),archived.revision()+1,EvidenceRelation.SUPPORTS,
+    EvidenceLocatorType.PAGE,"p. 18","Unknown source revision",now.plusSeconds(2))));
+  assertThrows(java.sql.SQLException.class,()->{
+   try(var connection=java.sql.DriverManager.getConnection(POSTGRES.getJdbcUrl(),POSTGRES.getUsername(),POSTGRES.getPassword());
+       var statement=connection.prepareStatement("update historical_claim_evidence set excerpt=? where tenant_id=? and evidence_id=?")) {
+    statement.setString(1,"rewritten evidence"); statement.setObject(2,tenant); statement.setObject(3,evidence.id()); statement.executeUpdate();
+   }
+  });
   assertTrue(repository.listEvidence(otherTenant,claim.id(),20).isEmpty());
   var assessment=SourceAssessment.create(source.id(),SourceAssessmentDimension.RELIABILITY,
    SourceAssessmentConclusion.UNCERTAIN,"The account is not independently corroborated.","numou.history.source-criticism","1.0","actor:historian-1",now.plusSeconds(4));
