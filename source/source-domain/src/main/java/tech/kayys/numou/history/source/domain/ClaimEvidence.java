@@ -26,9 +26,16 @@ public record ClaimEvidence(UUID id, HistoricalClaimId claimId, HistoricalSource
   String normalized=required(value,"locator",1000);
   if(normalized.chars().anyMatch(Character::isISOControl))
    throw new IllegalArgumentException("locator must not contain control characters");
-  if(type==EvidenceLocatorType.TIMECODE &&
-    !normalized.matches("(?:[0-9]{1,2}:)?[0-9]{1,2}:[0-9]{2}(?:\\.[0-9]{1,3})?"))
-   throw new IllegalArgumentException("timecode must use MM:SS, HH:MM:SS, or a millisecond fraction");
+  if(type==EvidenceLocatorType.TIMECODE) {
+   if(!normalized.matches("(?:[0-9]{1,2}:)?[0-9]{1,2}:[0-9]{2}(?:\\.[0-9]{1,3})?"))
+    throw new IllegalArgumentException("timecode must use MM:SS, HH:MM:SS, or a millisecond fraction");
+   String whole=normalized.split("\\\\.",2)[0];
+   String[] fields=whole.split(":");
+   int seconds=Integer.parseInt(fields[fields.length-1]);
+   int minutes=Integer.parseInt(fields[fields.length-2]);
+   if(seconds>59 || (fields.length==3 && minutes>59))
+    throw new IllegalArgumentException("timecode minute and second fields must be below 60");
+  }
   if(type==EvidenceLocatorType.COORDINATE) {
    if(!normalized.matches("-?[0-9]{1,2}(?:\\.[0-9]+)?\\s*,\\s*-?[0-9]{1,3}(?:\\.[0-9]+)?"))
     throw new IllegalArgumentException("coordinate must use decimal latitude,longitude");
