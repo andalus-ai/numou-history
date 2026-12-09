@@ -101,7 +101,7 @@ public final class HistoricalClaimLifecycleService {
     }
 
     private UUID requireTenant() {
-        UUID tenant = tenantContext.currentTenantId();
+        UUID tenant = tenantContext.requireTenantId();
         if (tenant == null) throw new IllegalStateException("Trusted tenant context is required");
         return tenant;
     }
