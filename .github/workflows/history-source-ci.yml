@@ -1,12 +1,13 @@
 name: History source CI
 
 on:
+  workflow_dispatch:
   pull_request:
     paths:
       - "source/**"
       - ".github/workflows/history-source-ci.yml"
   push:
-    branches: [main]
+    branches: ["**"]
     paths:
       - "source/**"
       - ".github/workflows/history-source-ci.yml"
