@@ -15,6 +15,7 @@ Historical knowledge foundation for chronology, events, people, collectives, pla
 - source/source-spi: tenant-aware source/provenance persistence contract.
 - source/source-application: trusted-tenant, authorization-aware source catalog, claim/evidence use cases, and bounded breadth-first citation graph read projections.
 - source/source-postgres-adapter: authoritative PostgreSQL persistence with forced RLS and append-only revision/evidence records.
+- Claim lifecycle: immutable editorial revisions, explicit DRAFT/IN_REVIEW/ACCEPTED/REJECTED/SUPERSEDED transitions, optimistic revision fencing, actor/reason attribution, and cycle-safe supersession links. Existing claims are backfilled into the lifecycle history by migration V7.
 
 M5 architecture and explicit deferrals: [HISTORY-M5-SOURCES-PROVENANCE.md](../docs/architecture/HISTORY-M5-SOURCES-PROVENANCE.md).
 
@@ -27,6 +28,7 @@ PostgreSQL is authoritative. Neo4j is optional and rebuildable from the durable 
 ```bash
 mvn -B -ntp -f geo/pom.xml install
 mvn -B -ntp -f history/pom.xml verify
+mvn -B -ntp -f source/pom.xml verify
 ```
 
 The history reactor is intentionally isolated from the repository's other Maven reactor roots. PostgreSQL and Neo4j adapter integration tests use Testcontainers and run in the History CI workflow. Migrations V2–V3 cover atomic event capture, lease fencing, retry accounting, and audited dead-letter replay; V5 adds immutable operator audit entries for graph reconciliation repairs; V6 adds durable rebuild pause/resume/cancel/fail/retry state, lifecycle-version fencing, and actor-attributed transition audit.
