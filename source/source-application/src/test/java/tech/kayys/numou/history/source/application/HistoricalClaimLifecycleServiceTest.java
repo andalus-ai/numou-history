@@ -22,7 +22,7 @@ class HistoricalClaimLifecycleServiceTest {
                 "Refined wording from source review", "actor:author");
         assertEquals(2, revised.revision());
         assertEquals("The city was founded around 1200.", revised.statement());
-        assertEquals(1, service.history(claimId, 10).size());
+        assertEquals(2, service.history(claimId, 10).size());
 
         var submitted = service.submit(claimId, 2, "Ready for editorial review", "actor:author");
         assertEquals(HistoricalClaimStatus.IN_REVIEW, submitted.status());
