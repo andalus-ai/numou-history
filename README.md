@@ -9,7 +9,7 @@ Historical knowledge foundation for chronology, events, people, collectives, pla
 - graph-application: trusted-tenant relationship use cases, lease-aware projection dispatcher/worker, authorized rebuild/reconciliation operations, and vendor-neutral observability contracts.
 - graph-postgres-adapter: authoritative append-only PostgreSQL relationship revisions, RLS isolation, transactional projection event capture, fenced outbox delivery, read-only operational health snapshots, append-only repair audit persistence, and version-fenced rebuild lifecycle persistence.
 - graph-neo4j-adapter: optional, disposable Neo4j projection for graph traversal; never the system of record.
-- source: tenant-scoped historical source catalog, immutable source revisions, claim registry, precise evidence locators, contradictory/supporting evidence links, qualitative methodology-bound source assessments, append-only editorial review decisions, bibliographic editions, contributor attributions, archival holdings, institution-scoped catalog identifiers, directed source-to-source citation/provenance relationships, and bounded authorization-aware citation graph discovery. PostgreSQL is authoritative; source binaries remain in the shared document capability.
+- source: tenant-scoped historical source catalog, immutable source revisions, claim registry, precise evidence locators, contradictory/supporting evidence links, qualitative methodology-bound source assessments, append-only editorial review decisions, bibliographic editions, contributor attributions, archival holdings, institution-scoped catalog identifiers, directed source-to-source citation/provenance relationships, and bounded authorization-aware citation graph discovery.
 
 - source/source-domain: framework-neutral source, claim, and evidence models with immutable revisions and precise evidence locators.
 - source/source-spi: tenant-aware source/provenance persistence contract.
@@ -24,17 +24,18 @@ Historical valid time is distinct from record time and publication time. Calenda
 PostgreSQL is authoritative. Neo4j is optional and rebuildable from the durable projection outbox. The Neo4j generation registry supports isolated BUILDING/READY/ACTIVE/RETAINED lifecycle records, atomic compare-and-set activation, and rollback by reactivating a retained generation. Outbox projection dual-writes to active and BUILDING/READY generations under a shared pointer lock; rebuild replay is generation-targeted and fenced; inspection and validation can target a candidate before activation. Host runtime wiring, scheduler/metrics, retention policy, and operational runbooks remain required before production enablement.
 
 ## Build
+```bash
 mvn -B -ntp -f geo/pom.xml install
 mvn -B -ntp -f history/pom.xml verify
+```
 
 The history reactor is intentionally isolated from the repository's other Maven reactor roots. PostgreSQL and Neo4j adapter integration tests use Testcontainers and run in the History CI workflow. Migrations V2–V3 cover atomic event capture, lease fencing, retry accounting, and audited dead-letter replay; V5 adds immutable operator audit entries for graph reconciliation repairs; V6 adds durable rebuild pause/resume/cancel/fail/retry state, lifecycle-version fencing, and actor-attributed transition audit.
-
 
 ## Graph projection operations
 Operational metrics and recovery procedures are documented in [Historical graph projection operations](../docs/runbooks/HISTORICAL-GRAPH-PROJECTION-OPERATIONS.md). Metrics are exposed through framework-neutral application ports; the deployment runtime supplies its telemetry adapter and alert rules.
 
-
 ### Staged graph-generation operations
 The M4 graph projection includes a resumable generation orchestrator. A caller supplies a stable operation UUID; PostgreSQL journals the selected generation, rebuild run, captured active-generation precondition, lifecycle phase, and failure diagnostics. The coordinator advances one bounded step per invocation and can be resumed after process interruption. The host runtime must schedule repeated calls and provide maintenance authorization. Automatic deletion of retained generations is deliberately deferred; keep prior generations until an audited retention/cleanup policy is deployed.
-# numou
-# numou
+
+## Data integrity contracts
+Cross-module invariants for temporal semantics, evidence-backed claims, immutable corrections, tenant authorization, projections, exports, and regression testing are defined in [Historical data integrity contracts](docs/architecture/HISTORY-DATA-INTEGRITY-CONTRACTS.md).
