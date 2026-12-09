@@ -27,7 +27,7 @@ PostgreSQL is authoritative. Neo4j is optional and rebuildable from the durable 
 ## Build
 ```bash
 mvn -B -ntp -f geo/pom.xml install
-mvn -B -ntp -f history/pom.xml verify
+mvn -B -ntp -f pom.xml verify
 mvn -B -ntp -f source/pom.xml verify
 ```
 
