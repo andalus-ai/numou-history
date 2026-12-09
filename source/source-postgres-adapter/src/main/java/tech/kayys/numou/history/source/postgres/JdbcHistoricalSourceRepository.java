@@ -85,6 +85,14 @@ public final class JdbcHistoricalSourceRepository implements HistoricalSourceRep
     }
    }
    if(revision.supersededByClaimId()!=null){
+    try(PreparedStatement target=c.prepareStatement("select current_status from historical_claim_lifecycle_head where tenant_id=? and claim_id=?")){
+     target.setObject(1,tenant);target.setObject(2,revision.supersededByClaimId().value());
+     try(ResultSet rs=target.executeQuery()){
+      if(!rs.next())throw new IllegalArgumentException("replacement claim not found in tenant");
+      if(HistoricalClaimStatus.SUPERSEDED.name().equals(rs.getString(1)))
+       throw new IllegalArgumentException("replacement claim must not already be superseded");
+     }
+    }
     try(PreparedStatement cycle=c.prepareStatement(
      "with recursive chain(claim_id,superseded_by_claim_id) as ("+
      " select claim_id,superseded_by_claim_id from historical_claim_lifecycle_head where tenant_id=? and claim_id=?"+
