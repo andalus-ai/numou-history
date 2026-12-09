@@ -125,14 +125,14 @@ public final class JdbcHistoricalSourceRepository implements HistoricalSourceRep
  }
  @Override public boolean appendEvidence(UUID tenant,ClaimEvidence evidence) {
   Objects.requireNonNull(tenant);Objects.requireNonNull(evidence);
-  return write(tenant,c->{try(PreparedStatement p=c.prepareStatement("insert into historical_claim_evidence(tenant_id,evidence_id,claim_id,source_id,relation,locator_type,locator,excerpt,recorded_at) values (?,?,?,?,?,?,?,?,?)")){
-   p.setObject(1,tenant);p.setObject(2,evidence.id());p.setObject(3,evidence.claimId().value());p.setObject(4,evidence.sourceId().value());p.setString(5,evidence.relation().name());p.setString(6,evidence.locatorType().name());p.setString(7,evidence.locator());p.setString(8,evidence.excerpt());p.setTimestamp(9,Timestamp.from(evidence.recordedAt()));p.executeUpdate();return true;
+  return write(tenant,c->{try(PreparedStatement p=c.prepareStatement("insert into historical_claim_evidence(tenant_id,evidence_id,claim_id,source_id,source_revision,relation,locator_type,locator,excerpt,recorded_at) values (?,?,?,?,?,?,?,?,?,?)")){
+   p.setObject(1,tenant);p.setObject(2,evidence.id());p.setObject(3,evidence.claimId().value());p.setObject(4,evidence.sourceId().value());p.setLong(5,evidence.sourceRevision());p.setString(6,evidence.relation().name());p.setString(7,evidence.locatorType().name());p.setString(8,evidence.locator());p.setString(9,evidence.excerpt());p.setTimestamp(10,Timestamp.from(evidence.recordedAt()));p.executeUpdate();return true;
   }},false);
  }
  @Override public List<ClaimEvidence> listEvidence(UUID tenant,HistoricalClaimId claimId,int limit) {
   Objects.requireNonNull(tenant);Objects.requireNonNull(claimId);if(limit<1||limit>200)throw new IllegalArgumentException("limit must be between 1 and 200");
-  return read(tenant,c->{try(PreparedStatement p=c.prepareStatement("select evidence_id,claim_id,source_id,relation,locator_type,locator,excerpt,recorded_at from historical_claim_evidence where tenant_id=? and claim_id=? order by recorded_at,evidence_id limit ?")){
-   p.setObject(1,tenant);p.setObject(2,claimId.value());p.setInt(3,limit);try(ResultSet rs=p.executeQuery()){List<ClaimEvidence> out=new ArrayList<>();while(rs.next())out.add(new ClaimEvidence(rs.getObject(1,UUID.class),new HistoricalClaimId(rs.getObject(2,UUID.class)),new HistoricalSourceId(rs.getObject(3,UUID.class)),EvidenceRelation.valueOf(rs.getString(4)),EvidenceLocatorType.valueOf(rs.getString(5)),rs.getString(6),rs.getString(7),rs.getTimestamp(8).toInstant()));return List.copyOf(out);}
+  return read(tenant,c->{try(PreparedStatement p=c.prepareStatement("select evidence_id,claim_id,source_id,source_revision,relation,locator_type,locator,excerpt,recorded_at from historical_claim_evidence where tenant_id=? and claim_id=? order by recorded_at,evidence_id limit ?")){
+   p.setObject(1,tenant);p.setObject(2,claimId.value());p.setInt(3,limit);try(ResultSet rs=p.executeQuery()){List<ClaimEvidence> out=new ArrayList<>();while(rs.next())out.add(new ClaimEvidence(rs.getObject(1,UUID.class),new HistoricalClaimId(rs.getObject(2,UUID.class)),new HistoricalSourceId(rs.getObject(3,UUID.class)),rs.getLong(4),EvidenceRelation.valueOf(rs.getString(5)),EvidenceLocatorType.valueOf(rs.getString(6)),rs.getString(7),rs.getString(8),rs.getTimestamp(9).toInstant()));return List.copyOf(out);}
   }});
  }
  @Override public boolean appendAssessment(UUID tenant,SourceAssessment assessment) {
