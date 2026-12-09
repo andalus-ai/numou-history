@@ -53,10 +53,11 @@ class JdbcHistoricalSourceRepositoryIntegrationTest {
   assertEquals(HistoricalSourceStatus.ARCHIVED,repository.find(tenant,source.id()).orElseThrow().status());
   var claim=HistoricalClaim.create(HistoricalClaimId.generate(),"EVENT","event-45","An event occurred.",now);
   assertTrue(repository.createClaim(tenant,claim));
-  var evidence=ClaimEvidence.create(claim.id(),source.id(),EvidenceRelation.SUPPORTS,
+  var evidence=ClaimEvidence.create(claim.id(),source.id(),archived.revision(),EvidenceRelation.SUPPORTS,
    EvidenceLocatorType.PAGE,"page 17","Quoted archival passage",now.plusSeconds(2));
   assertTrue(repository.appendEvidence(tenant,evidence));
   assertEquals(1,repository.listEvidence(tenant,claim.id(),20).size());
+  assertEquals(archived.revision(),repository.listEvidence(tenant,claim.id(),20).get(0).sourceRevision());
   assertTrue(repository.listEvidence(otherTenant,claim.id(),20).isEmpty());
   var assessment=SourceAssessment.create(source.id(),SourceAssessmentDimension.RELIABILITY,
    SourceAssessmentConclusion.UNCERTAIN,"The account is not independently corroborated.","numou.history.source-criticism","1.0","actor:historian-1",now.plusSeconds(4));
@@ -100,6 +101,9 @@ class JdbcHistoricalSourceRepositoryIntegrationTest {
   assertTrue(repository.listOutgoingSourceRelationships(tenant,relatedSource.id(),20).isEmpty());
   var foreignTenantSource=HistoricalSource.register(HistoricalSourceId.generate(),HistoricalSourceKind.BOOK,"Other tenant source",null,null,null,null,null,null,now.plusSeconds(11));
   assertTrue(repository.register(otherTenant,foreignTenantSource));
+  var crossTenantEvidence=ClaimEvidence.create(claim.id(),foreignTenantSource.id(),foreignTenantSource.revision(),
+   EvidenceRelation.SUPPORTS,EvidenceLocatorType.PAGE,"p. 1","Must not cross tenant boundary",now.plusSeconds(13));
+  assertThrows(IllegalStateException.class,()->repository.appendEvidence(tenant,crossTenantEvidence));
   var crossTenantLink=SourceRelationship.create(source.id(),foreignTenantSource.id(),SourceRelationshipType.CITES,null,null,null,now.plusSeconds(12));
   assertThrows(IllegalStateException.class,()->repository.appendSourceRelationship(tenant,crossTenantLink));
   assertThrows(java.sql.SQLException.class,()->{
