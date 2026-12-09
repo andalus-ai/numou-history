@@ -29,7 +29,7 @@ public record ClaimEvidence(UUID id, HistoricalClaimId claimId, HistoricalSource
   if(type==EvidenceLocatorType.TIMECODE) {
    if(!normalized.matches("(?:[0-9]{1,2}:)?[0-9]{1,2}:[0-9]{2}(?:\\.[0-9]{1,3})?"))
     throw new IllegalArgumentException("timecode must use MM:SS, HH:MM:SS, or a millisecond fraction");
-   String whole=normalized.split("\\\\.",2)[0];
+   String whole=normalized.split("\\.",2)[0];
    String[] fields=whole.split(":");
    int seconds=Integer.parseInt(fields[fields.length-1]);
    int minutes=Integer.parseInt(fields[fields.length-2]);
