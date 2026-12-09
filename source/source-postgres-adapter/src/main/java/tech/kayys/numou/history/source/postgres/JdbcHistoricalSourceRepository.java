@@ -85,7 +85,7 @@ public final class JdbcHistoricalSourceRepository implements HistoricalSourceRep
     }
    }
    if(revision.supersededByClaimId()!=null){
-    try(PreparedStatement target=c.prepareStatement("select current_status from historical_claim_lifecycle_head where tenant_id=? and claim_id=?")){
+    try(PreparedStatement target=c.prepareStatement("select current_status from historical_claim_lifecycle_head where tenant_id=? and claim_id=? for update")){
      target.setObject(1,tenant);target.setObject(2,revision.supersededByClaimId().value());
      try(ResultSet rs=target.executeQuery()){
       if(!rs.next())throw new IllegalArgumentException("replacement claim not found in tenant");
