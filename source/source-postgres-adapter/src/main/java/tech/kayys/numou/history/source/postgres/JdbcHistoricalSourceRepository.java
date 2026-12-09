@@ -54,7 +54,7 @@ public final class JdbcHistoricalSourceRepository implements HistoricalSourceRep
  }
  @Override public Optional<HistoricalClaim> findClaim(UUID tenant,HistoricalClaimId id) {
   Objects.requireNonNull(tenant);Objects.requireNonNull(id);
-  return read(tenant,c->{try(PreparedStatement p=c.prepareStatement("select claim_id,subject_kind,subject_id,statement,created_at,revision from historical_claim where tenant_id=? and claim_id=?")){
+  return read(tenant,c->{try(PreparedStatement p=c.prepareStatement("select c.claim_id,c.subject_kind,c.subject_id,r.statement,c.created_at,r.revision from historical_claim c join historical_claim_lifecycle_head h on h.tenant_id=c.tenant_id and h.claim_id=c.claim_id join historical_claim_revision r on r.tenant_id=h.tenant_id and r.claim_id=h.claim_id and r.revision=h.current_revision where c.tenant_id=? and c.claim_id=?")){
    p.setObject(1,tenant);p.setObject(2,id.value());try(ResultSet rs=p.executeQuery()){return rs.next()?Optional.of(new HistoricalClaim(new HistoricalClaimId(rs.getObject(1,UUID.class)),rs.getString(2),rs.getString(3),rs.getString(4),rs.getTimestamp(5).toInstant(),rs.getLong(6))):Optional.empty();}
   }});
  }
