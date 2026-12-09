@@ -46,6 +46,8 @@ public final class HistoricalClaimLifecycleService {
         authorization.requireCanReviseClaim(tenant, claimId, actorRef);
         HistoricalClaimRevision current = current(tenant, claimId);
         requireExpected(current, expectedRevision);
+        if (current.status() != HistoricalClaimStatus.DRAFT && current.status() != HistoricalClaimStatus.REJECTED)
+            throw new IllegalStateException("only draft or rejected claims can be edited");
         HistoricalClaimRevision next = current.next(statement, current.status(), reason, actorRef,
                 clock.instant(), null);
         if (!repository.appendClaimRevision(tenant, next, expectedRevision))
