@@ -83,6 +83,16 @@ public final class JdbcSourceIngestionRepository implements SourceIngestionRepos
     public boolean appendExtraction(UUID tenantId, SourceExtractionArtifact artifact) {
         Objects.requireNonNull(artifact, "artifact");
         return write(tenantId, connection -> {
+            try (PreparedStatement owner = connection.prepareStatement(
+                    "select source_id from historical_source_ingestion where tenant_id=? and ingestion_id=? for share")) {
+                owner.setObject(1, tenantId);
+                owner.setObject(2, artifact.requestId());
+                try (ResultSet result = owner.executeQuery()) {
+                    if (!result.next()) throw new IllegalArgumentException("Source ingestion request not found");
+                    if (!artifact.sourceId().value().equals(result.getObject(1, UUID.class)))
+                        throw new IllegalArgumentException("Extraction source does not match its ingestion request");
+                }
+            }
             String sql = "insert into historical_source_extraction "
                     + "(tenant_id,extraction_id,ingestion_id,attempt,status,extracted_document_ref,extracted_sha256,"
                     + "extracted_media_type,language_tag,locator,failure_code,failure_detail,started_at,completed_at) "
