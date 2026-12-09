@@ -71,8 +71,8 @@ public final class HistoricalSourceService {
   var tenant=requireTenant(); Objects.requireNonNull(claimId); Objects.requireNonNull(sourceId);
   authorization.requireCanAttachEvidence(tenant,claimId,sourceId);
   if(repository.findClaim(tenant,claimId).isEmpty()) throw new IllegalArgumentException("Historical claim not found");
-  if(repository.find(tenant,sourceId).isEmpty()) throw new IllegalArgumentException("Historical source not found");
-  var evidence=ClaimEvidence.create(claimId,sourceId,relation,locatorType,locator,excerpt,clock.instant());
+  var source=repository.find(tenant,sourceId).orElseThrow(()->new IllegalArgumentException("Historical source not found"));
+  var evidence=ClaimEvidence.create(claimId,sourceId,source.revision(),relation,locatorType,locator,excerpt,clock.instant());
   if(!repository.appendEvidence(tenant,evidence)) throw new HistoricalSourceConflictException("Evidence could not be appended");
   return evidence;
  }
