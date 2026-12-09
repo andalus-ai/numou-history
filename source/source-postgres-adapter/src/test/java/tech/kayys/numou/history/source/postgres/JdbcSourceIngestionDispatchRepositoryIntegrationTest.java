@@ -100,9 +100,10 @@ class JdbcSourceIngestionDispatchRepositoryIntegrationTest {
                 "Archive portal", null, null, "https://archive.example/catalogue/1",
                 "Archive", null, "en", NOW);
         assertTrue(sources.register(tenant, source));
-        var request = SourceIngestionRequest.fromCanonicalUri(source.id(), source.canonicalUri(),
-                "actor:historian", NOW);
-        assertTrue(ingestions.appendIngestion(tenant, request));
+        var request = SourceIngestionRequest.create(source.id(), "dispatch:" + UUID.randomUUID(),
+                source.canonicalUri(), "a".repeat(64), "text/html", "http-fetcher", "1.0",
+                "config:dispatch-test", "actor:historian", NOW);
+        assertTrue(ingestions.appendRequest(tenant, request));
         return request;
     }
 
