@@ -52,7 +52,11 @@ public record HistoricalClaimRevision(
                     || nextStatus == HistoricalClaimStatus.REJECTED
                     || nextStatus == HistoricalClaimStatus.DRAFT
                     || nextStatus == HistoricalClaimStatus.SUPERSEDED;
-            case ACCEPTED, REJECTED -> nextStatus == HistoricalClaimStatus.SUPERSEDED;
+            case ACCEPTED -> nextStatus == HistoricalClaimStatus.SUPERSEDED;
+            case REJECTED -> nextStatus == HistoricalClaimStatus.REJECTED
+                    || nextStatus == HistoricalClaimStatus.DRAFT
+                    || nextStatus == HistoricalClaimStatus.IN_REVIEW
+                    || nextStatus == HistoricalClaimStatus.SUPERSEDED;
             case SUPERSEDED -> false;
         };
         if (!allowed) throw new IllegalStateException("invalid claim transition: " + status + " -> " + nextStatus);
