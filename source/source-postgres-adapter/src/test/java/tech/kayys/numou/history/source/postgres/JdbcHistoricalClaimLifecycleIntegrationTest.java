@@ -48,15 +48,19 @@ class JdbcHistoricalClaimLifecycleIntegrationTest {
         assertEquals(HistoricalClaimStatus.DRAFT, initial.status());
         assertTrue(repository.findLatestClaimRevision(otherTenant, claim.id()).isEmpty());
 
-        var submitted = initial.next(initial.statement(), HistoricalClaimStatus.IN_REVIEW,
-                "Submitted for review", "actor:author", now.plusSeconds(1), null);
-        assertTrue(repository.appendClaimRevision(tenant, submitted, 1));
-        assertFalse(repository.appendClaimRevision(tenant, submitted, 1));
+        var edited = initial.next("A settlement was founded around 1200.", HistoricalClaimStatus.DRAFT,
+                "Clarified date precision", "actor:author", now.plusSeconds(1), null);
+        assertTrue(repository.appendClaimRevision(tenant, edited, 1));
+        var submitted = edited.next(edited.statement(), HistoricalClaimStatus.IN_REVIEW,
+                "Submitted for review", "actor:author", now.plusSeconds(2), null);
+        assertTrue(repository.appendClaimRevision(tenant, submitted, 2));
+        assertFalse(repository.appendClaimRevision(tenant, submitted, 2));
 
         var accepted = submitted.next(submitted.statement(), HistoricalClaimStatus.ACCEPTED,
-                "Evidence reviewed", "actor:editor", now.plusSeconds(2), null);
-        assertTrue(repository.appendClaimRevision(tenant, accepted, 2));
-        assertEquals(3, repository.listClaimRevisions(tenant, claim.id(), 20).size());
+                "Evidence reviewed", "actor:editor", now.plusSeconds(3), null);
+        assertTrue(repository.appendClaimRevision(tenant, accepted, 3));
+        assertEquals(4, repository.listClaimRevisions(tenant, claim.id(), 20).size());
+        assertEquals(edited.statement(), repository.findClaim(tenant, claim.id()).orElseThrow().statement());
         assertEquals(HistoricalClaimStatus.ACCEPTED,
                 repository.findLatestClaimRevision(tenant, claim.id()).orElseThrow().status());
 
