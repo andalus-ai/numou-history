@@ -19,6 +19,8 @@ class ClaimEvidenceTest {
    EvidenceRelation.SUPPORTS,EvidenceLocatorType.TIMECODE,"01:02:03.250",null,now));
   assertThrows(IllegalArgumentException.class,()->ClaimEvidence.create(claimId,sourceId,1,
    EvidenceRelation.SUPPORTS,EvidenceLocatorType.TIMECODE,"chapter three",null,now));
+  assertThrows(IllegalArgumentException.class,()->ClaimEvidence.create(claimId,sourceId,1,
+   EvidenceRelation.SUPPORTS,EvidenceLocatorType.TIMECODE,"01:75",null,now));
  }
 
  @Test void coordinateLocatorUsesBoundedDecimalLatitudeAndLongitude() {
