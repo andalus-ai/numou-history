@@ -135,6 +135,12 @@ public final class JdbcHistoricalSourceRepository implements HistoricalSourceRep
    p.setObject(1,tenant);p.setObject(2,claimId.value());p.setInt(3,limit);try(ResultSet rs=p.executeQuery()){List<ClaimEvidence> out=new ArrayList<>();while(rs.next())out.add(new ClaimEvidence(rs.getObject(1,UUID.class),new HistoricalClaimId(rs.getObject(2,UUID.class)),new HistoricalSourceId(rs.getObject(3,UUID.class)),rs.getLong(4),EvidenceRelation.valueOf(rs.getString(5)),EvidenceLocatorType.valueOf(rs.getString(6)),rs.getString(7),rs.getString(8),rs.getTimestamp(9).toInstant()));return List.copyOf(out);}
   }});
  }
+ @Override public Optional<ClaimEvidence> findEvidence(UUID tenant,HistoricalClaimId claimId,UUID evidenceId) {
+  Objects.requireNonNull(tenant);Objects.requireNonNull(claimId);Objects.requireNonNull(evidenceId);
+  return read(tenant,c->{try(PreparedStatement p=c.prepareStatement("select evidence_id,claim_id,source_id,source_revision,relation,locator_type,locator,excerpt,recorded_at from historical_claim_evidence where tenant_id=? and claim_id=? and evidence_id=?")){
+   p.setObject(1,tenant);p.setObject(2,claimId.value());p.setObject(3,evidenceId);try(ResultSet rs=p.executeQuery()){return rs.next()?Optional.of(new ClaimEvidence(rs.getObject(1,UUID.class),new HistoricalClaimId(rs.getObject(2,UUID.class)),new HistoricalSourceId(rs.getObject(3,UUID.class)),rs.getLong(4),EvidenceRelation.valueOf(rs.getString(5)),EvidenceLocatorType.valueOf(rs.getString(6)),rs.getString(7),rs.getString(8),rs.getTimestamp(9).toInstant())):Optional.empty();}
+  }});
+ }
  @Override public boolean appendEvidenceReview(UUID tenant,ClaimEvidenceReview review) {
   Objects.requireNonNull(tenant); Objects.requireNonNull(review);
   return write(tenant,c->{try(PreparedStatement p=c.prepareStatement("insert into historical_claim_evidence_review(tenant_id,review_id,evidence_id,claim_id,claim_revision,decision,rationale,reviewer_ref,reviewed_at) values (?,?,?,?,?,?,?,?,?)")){
