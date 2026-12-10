@@ -102,8 +102,7 @@ public final class HistoricalSourceService {
   var tenant=requireTenant(); Objects.requireNonNull(claimId); Objects.requireNonNull(evidenceId); validateLimit(limit);
   authorization.requireCanReadClaim(tenant,claimId);
   if(repository.findClaim(tenant,claimId).isEmpty()) return List.of();
-  boolean belongs=repository.listEvidence(tenant,claimId,200).stream().anyMatch(item->item.id().equals(evidenceId));
-  if(!belongs) return List.of();
+  if(repository.findEvidence(tenant,claimId,evidenceId).isEmpty()) return List.of();
   return List.copyOf(repository.listEvidenceReviews(tenant,evidenceId,limit));
  }
  public SourceAssessment assessSource(HistoricalSourceId sourceId, SourceAssessmentDimension dimension,
