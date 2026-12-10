@@ -26,6 +26,9 @@ class HistoricalClaimLifecycleServiceTest {
 
         var submitted = service.submit(claimId, 2, "Ready for editorial review", "actor:author");
         assertEquals(HistoricalClaimStatus.IN_REVIEW, submitted.status());
+        assertThrows(IllegalStateException.class, () -> service.decide(claimId, 3, true,
+                "No reviewed evidence yet", "actor:editor"));
+        repository.acceptedSupportingEvidence = true;
         var accepted = service.decide(claimId, 3, true, "Evidence is sufficient", "actor:editor");
         assertEquals(HistoricalClaimStatus.ACCEPTED, accepted.status());
 
@@ -77,7 +80,7 @@ class HistoricalClaimLifecycleServiceTest {
     }
 
     private static final class InMemoryRepository implements HistoricalClaimLifecycleRepository {
-        private final Map<UUID, List<HistoricalClaimRevision>> revisions = new HashMap<>();
+        private final Map<UUID, List<HistoricalClaimRevision>> revisions = new HashMap<>();\n        boolean acceptedSupportingEvidence;
         InMemoryRepository(HistoricalClaimRevision initial) { add(initial); }
         void add(HistoricalClaimRevision revision) {
             revisions.computeIfAbsent(revision.claimId().value(), ignored -> new ArrayList<>()).add(revision);
@@ -90,7 +93,7 @@ class HistoricalClaimLifecycleServiceTest {
             return revisions.getOrDefault(id.value(), List.of()).stream()
                     .sorted(Comparator.comparingLong(HistoricalClaimRevision::revision)).limit(limit).toList();
         }
-        public boolean appendClaimRevision(UUID tenant, HistoricalClaimRevision revision, long expected) {
+        public boolean hasAcceptedSupportingEvidence(UUID tenant, HistoricalClaimId claimId, long claimRevision) { return acceptedSupportingEvidence; }\n        public boolean appendClaimRevision(UUID tenant, HistoricalClaimRevision revision, long expected) {
             var current = findLatestClaimRevision(tenant, revision.claimId());
             if (current.isEmpty() || current.get().revision() != expected) return false;
             add(revision);
