@@ -5,11 +5,11 @@ import java.util.Objects;
 import java.util.UUID;
 
 /** Immutable editorial decision against one evidence item and one claim revision. */
-public record ClaimEvidenceReview(UUID id, UUID evidenceId, long claimRevision,
+public record ClaimEvidenceReview(UUID id, UUID evidenceId, HistoricalClaimId claimId, long claimRevision,
         EvidenceReviewDecision decision, String rationale, String reviewerRef, Instant reviewedAt) {
     public ClaimEvidenceReview {
         Objects.requireNonNull(id, "review id");
-        Objects.requireNonNull(evidenceId, "evidence id");
+        Objects.requireNonNull(evidenceId, "evidence id");\n        Objects.requireNonNull(claimId, "claim id");
         if (claimRevision < 1) throw new IllegalArgumentException("claim revision must be positive");
         Objects.requireNonNull(decision, "decision");
         rationale = required(rationale, "rationale", 8000);
@@ -17,9 +17,9 @@ public record ClaimEvidenceReview(UUID id, UUID evidenceId, long claimRevision,
         Objects.requireNonNull(reviewedAt, "reviewedAt");
     }
 
-    public static ClaimEvidenceReview create(UUID evidenceId, long claimRevision,
+    public static ClaimEvidenceReview create(UUID evidenceId, HistoricalClaimId claimId, long claimRevision,
             EvidenceReviewDecision decision, String rationale, String reviewerRef, Instant now) {
-        return new ClaimEvidenceReview(UUID.randomUUID(), evidenceId, claimRevision,
+        return new ClaimEvidenceReview(UUID.randomUUID(), evidenceId, claimId, claimRevision,
                 decision, rationale, reviewerRef, now);
     }
 
