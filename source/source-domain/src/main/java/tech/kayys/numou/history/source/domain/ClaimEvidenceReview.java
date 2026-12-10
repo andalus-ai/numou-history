@@ -9,7 +9,8 @@ public record ClaimEvidenceReview(UUID id, UUID evidenceId, HistoricalClaimId cl
         EvidenceReviewDecision decision, String rationale, String reviewerRef, Instant reviewedAt) {
     public ClaimEvidenceReview {
         Objects.requireNonNull(id, "review id");
-        Objects.requireNonNull(evidenceId, "evidence id");\n        Objects.requireNonNull(claimId, "claim id");
+        Objects.requireNonNull(evidenceId, "evidence id");
+        Objects.requireNonNull(claimId, "claim id");
         if (claimRevision < 1) throw new IllegalArgumentException("claim revision must be positive");
         Objects.requireNonNull(decision, "decision");
         rationale = required(rationale, "rationale", 8000);
