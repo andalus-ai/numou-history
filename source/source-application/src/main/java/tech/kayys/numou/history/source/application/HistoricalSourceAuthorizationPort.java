@@ -10,6 +10,7 @@ public interface HistoricalSourceAuthorizationPort {
  void requireCanReferenceSubject(UUID tenantId, String subjectKind, String subjectId);
  void requireCanReadClaim(UUID tenantId, HistoricalClaimId claimId);
  void requireCanAttachEvidence(UUID tenantId, HistoricalClaimId claimId, HistoricalSourceId sourceId);
+ void requireCanReviewEvidence(UUID tenantId, HistoricalClaimId claimId, UUID evidenceId, String reviewerRef);
  void requireCanAssessSource(UUID tenantId, HistoricalSourceId sourceId, String assessorRef);
  void requireCanReviewSourceAssessment(UUID tenantId, HistoricalSourceId sourceId, UUID assessmentId, String reviewerRef);
  void requireCanManageSourceBibliography(UUID tenantId, HistoricalSourceId sourceId);
