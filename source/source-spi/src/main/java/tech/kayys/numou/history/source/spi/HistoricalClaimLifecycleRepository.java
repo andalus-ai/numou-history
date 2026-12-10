@@ -1,0 +1,14 @@
+package tech.kayys.numou.history.source.spi;
+
+import tech.kayys.numou.history.source.domain.HistoricalClaimId;
+import tech.kayys.numou.history.source.domain.HistoricalClaimRevision;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+/** Append-only claim lifecycle persistence. Implementations must enforce tenant isolation and revision fencing. */
+public interface HistoricalClaimLifecycleRepository {
+    Optional<HistoricalClaimRevision> findLatestClaimRevision(UUID tenantId, HistoricalClaimId claimId);
+    List<HistoricalClaimRevision> listClaimRevisions(UUID tenantId, HistoricalClaimId claimId, int limit);
+    boolean appendClaimRevision(UUID tenantId, HistoricalClaimRevision revision, long expectedRevision);
+}

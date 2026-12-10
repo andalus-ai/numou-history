@@ -2,13 +2,14 @@ package tech.kayys.numou.history.source.postgres;
 
 import tech.kayys.numou.history.source.domain.*;
 import tech.kayys.numou.history.source.spi.HistoricalSourceRepository;
+import tech.kayys.numou.history.source.spi.HistoricalClaimLifecycleRepository;
 import javax.sql.DataSource;
 import java.sql.*;
 import java.time.Instant;
 import java.util.*;
 
 /** PostgreSQL adapter. Every operation establishes transaction-local tenant RLS context. */
-public final class JdbcHistoricalSourceRepository implements HistoricalSourceRepository {
+public final class JdbcHistoricalSourceRepository implements HistoricalSourceRepository, HistoricalClaimLifecycleRepository {
  private final DataSource dataSource;
  public JdbcHistoricalSourceRepository(DataSource dataSource) { this.dataSource=Objects.requireNonNull(dataSource); }
 
@@ -53,9 +54,74 @@ public final class JdbcHistoricalSourceRepository implements HistoricalSourceRep
  }
  @Override public Optional<HistoricalClaim> findClaim(UUID tenant,HistoricalClaimId id) {
   Objects.requireNonNull(tenant);Objects.requireNonNull(id);
-  return read(tenant,c->{try(PreparedStatement p=c.prepareStatement("select claim_id,subject_kind,subject_id,statement,created_at,revision from historical_claim where tenant_id=? and claim_id=?")){
+  return read(tenant,c->{try(PreparedStatement p=c.prepareStatement("select c.claim_id,c.subject_kind,c.subject_id,r.statement,c.created_at,r.revision from historical_claim c join historical_claim_lifecycle_head h on h.tenant_id=c.tenant_id and h.claim_id=c.claim_id join historical_claim_revision r on r.tenant_id=h.tenant_id and r.claim_id=h.claim_id and r.revision=h.current_revision where c.tenant_id=? and c.claim_id=?")){
    p.setObject(1,tenant);p.setObject(2,id.value());try(ResultSet rs=p.executeQuery()){return rs.next()?Optional.of(new HistoricalClaim(new HistoricalClaimId(rs.getObject(1,UUID.class)),rs.getString(2),rs.getString(3),rs.getString(4),rs.getTimestamp(5).toInstant(),rs.getLong(6))):Optional.empty();}
   }});
+ }
+ @Override public Optional<HistoricalClaimRevision> findLatestClaimRevision(UUID tenant,HistoricalClaimId claimId) {
+  Objects.requireNonNull(tenant); Objects.requireNonNull(claimId);
+  return read(tenant,c->{try(PreparedStatement p=c.prepareStatement(
+   "select r.claim_id,r.revision,r.statement,r.status,r.change_reason,r.actor_ref,r.recorded_at,r.superseded_by_claim_id from historical_claim_lifecycle_head h join historical_claim_revision r on r.tenant_id=h.tenant_id and r.claim_id=h.claim_id and r.revision=h.current_revision where h.tenant_id=? and h.claim_id=?")){
+   p.setObject(1,tenant);p.setObject(2,claimId.value());try(ResultSet rs=p.executeQuery()){return rs.next()?Optional.of(mapClaimRevision(rs)):Optional.empty();}
+  }});
+ }
+ @Override public List<HistoricalClaimRevision> listClaimRevisions(UUID tenant,HistoricalClaimId claimId,int limit) {
+  Objects.requireNonNull(tenant);Objects.requireNonNull(claimId);checkLimit(limit);
+  return read(tenant,c->{try(PreparedStatement p=c.prepareStatement(
+   "select claim_id,revision,statement,status,change_reason,actor_ref,recorded_at,superseded_by_claim_id from historical_claim_revision where tenant_id=? and claim_id=? order by revision limit ?")){
+   p.setObject(1,tenant);p.setObject(2,claimId.value());p.setInt(3,limit);
+   try(ResultSet rs=p.executeQuery()){List<HistoricalClaimRevision> out=new ArrayList<>();while(rs.next())out.add(mapClaimRevision(rs));return List.copyOf(out);}
+  }});
+ }
+ @Override public boolean appendClaimRevision(UUID tenant,HistoricalClaimRevision revision,long expectedRevision) {
+  Objects.requireNonNull(tenant);Objects.requireNonNull(revision);
+  if(revision.revision()!=expectedRevision+1)throw new IllegalArgumentException("claim revision must advance exactly one revision");
+  return write(tenant,c->{
+   try(PreparedStatement lock=c.prepareStatement("select current_revision,current_status from historical_claim_lifecycle_head where tenant_id=? and claim_id=? for update")){
+    lock.setObject(1,tenant);lock.setObject(2,revision.claimId().value());
+    try(ResultSet rs=lock.executeQuery()){
+     if(!rs.next()||rs.getLong(1)!=expectedRevision)return false;
+     if(HistoricalClaimStatus.SUPERSEDED.name().equals(rs.getString(2)))throw new IllegalStateException("superseded claims are terminal");
+    }
+   }
+   if(revision.supersededByClaimId()!=null){
+    try(PreparedStatement target=c.prepareStatement("select current_status from historical_claim_lifecycle_head where tenant_id=? and claim_id=? for update")){
+     target.setObject(1,tenant);target.setObject(2,revision.supersededByClaimId().value());
+     try(ResultSet rs=target.executeQuery()){
+      if(!rs.next())throw new IllegalArgumentException("replacement claim not found in tenant");
+      if(HistoricalClaimStatus.SUPERSEDED.name().equals(rs.getString(1)))
+       throw new IllegalArgumentException("replacement claim must not already be superseded");
+     }
+    }
+    try(PreparedStatement cycle=c.prepareStatement(
+     "with recursive chain(claim_id,superseded_by_claim_id) as ("+
+     " select claim_id,superseded_by_claim_id from historical_claim_lifecycle_head where tenant_id=? and claim_id=?"+
+     " union all select h.claim_id,h.superseded_by_claim_id from historical_claim_lifecycle_head h join chain c on h.claim_id=c.superseded_by_claim_id where h.tenant_id=? and c.superseded_by_claim_id is not null)"+
+     " select exists(select 1 from chain where claim_id=?)")){
+     cycle.setObject(1,tenant);cycle.setObject(2,revision.supersededByClaimId().value());cycle.setObject(3,tenant);cycle.setObject(4,revision.claimId().value());
+     try(ResultSet rs=cycle.executeQuery()){if(rs.next()&&rs.getBoolean(1))throw new IllegalArgumentException("claim supersession would create a cycle");}
+    }
+   }
+   try(PreparedStatement insert=c.prepareStatement("insert into historical_claim_revision(tenant_id,claim_id,revision,statement,status,change_reason,actor_ref,recorded_at,superseded_by_claim_id) values (?,?,?,?,?,?,?,?,?)")){
+    insert.setObject(1,tenant);insert.setObject(2,revision.claimId().value());insert.setLong(3,revision.revision());
+    insert.setString(4,revision.statement());insert.setString(5,revision.status().name());insert.setString(6,revision.changeReason());
+    insert.setString(7,revision.actorRef());insert.setTimestamp(8,Timestamp.from(revision.recordedAt()));
+    insert.setObject(9,revision.supersededByClaimId()==null?null:revision.supersededByClaimId().value());insert.executeUpdate();
+   }
+   try(PreparedStatement update=c.prepareStatement("update historical_claim_lifecycle_head set current_revision=?,current_status=?,superseded_by_claim_id=?,updated_at=? where tenant_id=? and claim_id=? and current_revision=?")){
+    update.setLong(1,revision.revision());update.setString(2,revision.status().name());
+    update.setObject(3,revision.supersededByClaimId()==null?null:revision.supersededByClaimId().value());
+    update.setTimestamp(4,Timestamp.from(revision.recordedAt()));update.setObject(5,tenant);
+    update.setObject(6,revision.claimId().value());update.setLong(7,expectedRevision);
+    return update.executeUpdate()==1;
+   }
+  },false);
+ }
+ private static HistoricalClaimRevision mapClaimRevision(ResultSet rs)throws SQLException {
+  UUID replacement=rs.getObject(8,UUID.class);
+  return new HistoricalClaimRevision(new HistoricalClaimId(rs.getObject(1,UUID.class)),rs.getLong(2),
+   rs.getString(3),HistoricalClaimStatus.valueOf(rs.getString(4)),rs.getString(5),rs.getString(6),
+   rs.getTimestamp(7).toInstant(),replacement==null?null:new HistoricalClaimId(replacement));
  }
  @Override public boolean appendEvidence(UUID tenant,ClaimEvidence evidence) {
   Objects.requireNonNull(tenant);Objects.requireNonNull(evidence);

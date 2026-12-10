@@ -26,7 +26,8 @@ class JdbcHistoricalSourceRepositoryIntegrationTest {
    s.execute("CREATE ROLE history_app LOGIN PASSWORD 'history-password' NOSUPERUSER NOBYPASSRLS");
    s.execute("GRANT USAGE ON SCHEMA public TO history_app");
    s.execute("GRANT SELECT, INSERT, UPDATE ON historical_source TO history_app");
-   s.execute("GRANT SELECT, INSERT ON historical_source_revision, historical_claim, historical_claim_evidence, historical_source_assessment, historical_source_assessment_review, historical_source_contributor, historical_source_edition, historical_archival_holding, historical_archival_catalog_identifier, historical_source_relationship, historical_source_ingestion, historical_source_extraction TO history_app");
+   s.execute("GRANT SELECT, INSERT ON historical_source_revision, historical_claim, historical_claim_revision, historical_claim_evidence, historical_source_assessment, historical_source_assessment_review, historical_source_contributor, historical_source_edition, historical_archival_holding, historical_archival_catalog_identifier, historical_source_relationship, historical_source_ingestion, historical_source_extraction TO history_app");
+   s.execute("GRANT SELECT, INSERT, UPDATE ON historical_claim_lifecycle_head TO history_app");
    s.execute("GRANT SELECT, INSERT, UPDATE ON historical_source_ingestion_dispatch TO history_app");
    s.execute("GRANT SELECT, INSERT ON historical_source_ingestion_dispatch_event TO history_app");
   }
@@ -132,24 +133,26 @@ class JdbcHistoricalSourceRepositoryIntegrationTest {
    "Digitized register",null,null,"https://archive.example/register/9", "National Archive", "1890", "id-ID",now);
   assertTrue(repository.register(tenant,source));
   String inputHash="a".repeat(64), outputHash="b".repeat(64);
-  var request=SourceIngestionRequest.fromDocument(source.id(),UUID.randomUUID(),UUID.randomUUID(),
-   inputHash,"application/pdf","actor:historian",now.plusSeconds(1));
-  assertTrue(ingestionRepository.appendIngestion(tenant,request));
-  assertEquals(request,ingestionRepository.findIngestion(tenant,request.id()).orElseThrow());
-  assertEquals(1,ingestionRepository.listIngestions(tenant,source.id().value(),20).size());
-  assertFalse(ingestionRepository.appendIngestion(tenant,request));
-  assertTrue(ingestionRepository.listIngestions(otherTenant,source.id().value(),20).isEmpty());
+  var request=SourceIngestionRequest.create(source.id(),"ingestion:archive:17",
+   "document://archive/17/version/3",inputHash,"application/pdf","ocr-engine","5.4",
+   "config:sha256:history-test","actor:historian",now.plusSeconds(1));
+  assertTrue(ingestionRepository.appendRequest(tenant,request));
+  assertEquals(request,ingestionRepository.findRequest(tenant,request.id()).orElseThrow());
+  assertEquals(request,ingestionRepository.findRequestByIdempotencyKey(tenant,source.id(),request.idempotencyKey()).orElseThrow());
+  assertFalse(ingestionRepository.appendRequest(tenant,request));
+  assertTrue(ingestionRepository.findRequestByIdempotencyKey(otherTenant,source.id(),request.idempotencyKey()).isEmpty());
 
-  var artifact=SourceExtractionArtifact.create(request.id(),SourceExtractionKind.OCR_TEXT,"ocr-engine","5.4",
-   UUID.randomUUID(),UUID.randomUUID(),inputHash,outputHash,"id-ID","page:3","worker:ocr-1",now.plusSeconds(2));
+  var artifact=SourceExtractionArtifact.create(request.id(),source.id(),1,SourceExtractionStatus.SUCCEEDED,
+   "document://derived/17/version/1",outputHash,"text/plain","id-ID","page:3",null,null,
+   now.plusSeconds(2),now.plusSeconds(3));
   assertTrue(ingestionRepository.appendExtraction(tenant,artifact));
   assertEquals(artifact,ingestionRepository.listExtractions(tenant,request.id(),20).get(0));
   assertFalse(ingestionRepository.appendExtraction(tenant,artifact));
   assertTrue(ingestionRepository.listExtractions(otherTenant,request.id(),20).isEmpty());
 
-  assertThrows(IllegalStateException.class,()->ingestionRepository.appendIngestion(otherTenant,
-   SourceIngestionRequest.fromDocument(source.id(),UUID.randomUUID(),UUID.randomUUID(),inputHash,
-    "application/pdf","actor:other",now.plusSeconds(3))));
+  assertThrows(IllegalStateException.class,()->ingestionRepository.appendRequest(otherTenant,
+   SourceIngestionRequest.create(source.id(),"ingestion:foreign","document://foreign/1",inputHash,
+    "application/pdf","ocr-engine","5.4","config:sha256:foreign","actor:other",now.plusSeconds(4))));
   assertThrows(java.sql.SQLException.class,()->{
    try(var connection=java.sql.DriverManager.getConnection(POSTGRES.getJdbcUrl(),POSTGRES.getUsername(),POSTGRES.getPassword());
        var statement=connection.prepareStatement("update historical_source_ingestion set requested_by=? where tenant_id=? and ingestion_id=?")) {
