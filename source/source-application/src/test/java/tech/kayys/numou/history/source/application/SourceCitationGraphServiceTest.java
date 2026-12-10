@@ -191,6 +191,7 @@ class SourceCitationGraphServiceTest {
         @Override public void requireCanReferenceSubject(UUID t, String k, String i) { }
         @Override public void requireCanReadClaim(UUID t, HistoricalClaimId c) { }
         @Override public void requireCanAttachEvidence(UUID t, HistoricalClaimId c, HistoricalSourceId s) { }
+        @Override public void requireCanReviewEvidence(UUID t, HistoricalClaimId c, UUID e, String r) { }
         @Override public void requireCanAssessSource(UUID t, HistoricalSourceId s, String a) { }
         @Override public void requireCanReviewSourceAssessment(UUID t, HistoricalSourceId s, UUID a, String r) { }
         @Override public void requireCanManageSourceBibliography(UUID t, HistoricalSourceId s) { }
