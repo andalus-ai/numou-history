@@ -135,6 +135,24 @@ public final class JdbcHistoricalSourceRepository implements HistoricalSourceRep
    p.setObject(1,tenant);p.setObject(2,claimId.value());p.setInt(3,limit);try(ResultSet rs=p.executeQuery()){List<ClaimEvidence> out=new ArrayList<>();while(rs.next())out.add(new ClaimEvidence(rs.getObject(1,UUID.class),new HistoricalClaimId(rs.getObject(2,UUID.class)),new HistoricalSourceId(rs.getObject(3,UUID.class)),rs.getLong(4),EvidenceRelation.valueOf(rs.getString(5)),EvidenceLocatorType.valueOf(rs.getString(6)),rs.getString(7),rs.getString(8),rs.getTimestamp(9).toInstant()));return List.copyOf(out);}
   }});
  }
+ @Override public boolean appendEvidenceReview(UUID tenant,ClaimEvidenceReview review) {
+  Objects.requireNonNull(tenant); Objects.requireNonNull(review);
+  return write(tenant,c->{try(PreparedStatement p=c.prepareStatement("insert into historical_claim_evidence_review(tenant_id,review_id,evidence_id,claim_revision,decision,rationale,reviewer_ref,reviewed_at) values (?,?,?,?,?,?,?,?)")){
+   p.setObject(1,tenant);p.setObject(2,review.id());p.setObject(3,review.evidenceId());p.setLong(4,review.claimRevision());p.setString(5,review.decision().name());p.setString(6,review.rationale());p.setString(7,review.reviewerRef());p.setTimestamp(8,Timestamp.from(review.reviewedAt()));p.executeUpdate();return true;
+  }},false);
+ }
+ @Override public List<ClaimEvidenceReview> listEvidenceReviews(UUID tenant,UUID evidenceId,int limit) {
+  Objects.requireNonNull(tenant);Objects.requireNonNull(evidenceId);checkLimit(limit);
+  return read(tenant,c->{try(PreparedStatement p=c.prepareStatement("select review_id,evidence_id,claim_revision,decision,rationale,reviewer_ref,reviewed_at from historical_claim_evidence_review where tenant_id=? and evidence_id=? order by reviewed_at,review_id limit ?")){
+   p.setObject(1,tenant);p.setObject(2,evidenceId);p.setInt(3,limit);try(ResultSet rs=p.executeQuery()){List<ClaimEvidenceReview> out=new ArrayList<>();while(rs.next())out.add(new ClaimEvidenceReview(rs.getObject(1,UUID.class),rs.getObject(2,UUID.class),rs.getLong(3),EvidenceReviewDecision.valueOf(rs.getString(4)),rs.getString(5),rs.getString(6),rs.getTimestamp(7).toInstant()));return List.copyOf(out);}
+  }});
+ }
+ @Override public boolean hasAcceptedSupportingEvidence(UUID tenant,HistoricalClaimId claimId,long claimRevision) {
+  Objects.requireNonNull(tenant);Objects.requireNonNull(claimId);if(claimRevision<1)throw new IllegalArgumentException("claim revision must be positive");
+  return read(tenant,c->{String sql="select exists (select 1 from historical_claim_evidence e join historical_claim_evidence_review r on r.tenant_id=e.tenant_id and r.evidence_id=e.evidence_id where e.tenant_id=? and e.claim_id=? and e.relation='SUPPORTS' and r.claim_revision=? and r.decision='ACCEPT' and not exists (select 1 from historical_claim_evidence_review newer where newer.tenant_id=r.tenant_id and newer.evidence_id=r.evidence_id and (newer.reviewed_at>r.reviewed_at or (newer.reviewed_at=r.reviewed_at and newer.review_id>r.review_id))))";
+   try(PreparedStatement p=c.prepareStatement(sql)){p.setObject(1,tenant);p.setObject(2,claimId.value());p.setLong(3,claimRevision);try(ResultSet rs=p.executeQuery()){rs.next();return rs.getBoolean(1);}}
+  });
+ }
  @Override public boolean appendAssessment(UUID tenant,SourceAssessment assessment) {
   Objects.requireNonNull(tenant); Objects.requireNonNull(assessment);
   return write(tenant,c->{try(PreparedStatement p=c.prepareStatement("insert into historical_source_assessment(tenant_id,assessment_id,source_id,dimension,conclusion,rationale,methodology_id,methodology_version,assessor_ref,assessed_at) values (?,?,?,?,?,?,?,?,?,?)")){
