@@ -13,6 +13,13 @@ class HistoricalSourceServiceTest {
   var claim=service.createClaim("EVENT","event-1","A settlement was founded.");
   var evidence=service.attachEvidence(claim.id(),source.id(),EvidenceRelation.SUPPORTS,EvidenceLocatorType.PAGE,"p. 12","Founding account");
   assertEquals(source.id(),evidence.sourceId()); assertEquals(source.revision(),evidence.sourceRevision()); assertEquals(1,service.listEvidence(claim.id(),10).size());
+  var review=service.reviewEvidence(claim.id(),evidence.id(),claim.revision(),EvidenceReviewDecision.ACCEPT,
+   "The cited passage directly supports the proposition.","actor:editor");
+  assertEquals(evidence.id(),review.evidenceId());
+  assertEquals(claim.id(),review.claimId());
+  assertEquals(1,service.listEvidenceReviews(claim.id(),evidence.id(),10).size());
+  assertThrows(HistoricalSourceConflictException.class,()->service.reviewEvidence(claim.id(),evidence.id(),
+   claim.revision()+1,EvidenceReviewDecision.ACCEPT,"Stale claim revision","actor:editor"));
  }
  @Test void assessmentsRequireMethodologyAndKeepEditorialReviewAsSeparateHistory() {
   var repo=new InMemoryRepository(); var tenant=UUID.randomUUID(); var service=new HistoricalSourceService(repo,()->tenant,new AllowAll(),Clock.systemUTC());
@@ -58,11 +65,11 @@ class HistoricalSourceServiceTest {
  private static class AllowAll implements HistoricalSourceAuthorizationPort {
   public void requireCanRegisterSource(UUID t){} public void requireCanReadSource(UUID t,HistoricalSourceId i){}
   public void requireCanReviseSource(UUID t,HistoricalSourceId i){} public void requireCanCreateClaim(UUID t){}
-  public void requireCanReadClaim(UUID t,HistoricalClaimId i){} public void requireCanReferenceSubject(UUID t,String k,String i){} public void requireCanAttachEvidence(UUID t,HistoricalClaimId c,HistoricalSourceId s){} public void requireCanAssessSource(UUID t,HistoricalSourceId s,String a){} public void requireCanReviewSourceAssessment(UUID t,HistoricalSourceId s,UUID a,String r){} public void requireCanManageSourceBibliography(UUID t,HistoricalSourceId s){} public void requireCanReadSourceBibliography(UUID t,HistoricalSourceId s){}
+  public void requireCanReadClaim(UUID t,HistoricalClaimId i){} public void requireCanReferenceSubject(UUID t,String k,String i){} public void requireCanAttachEvidence(UUID t,HistoricalClaimId c,HistoricalSourceId s){} public void requireCanReviewEvidence(UUID t,HistoricalClaimId c,UUID e,String r){} public void requireCanAssessSource(UUID t,HistoricalSourceId s,String a){} public void requireCanReviewSourceAssessment(UUID t,HistoricalSourceId s,UUID a,String r){} public void requireCanManageSourceBibliography(UUID t,HistoricalSourceId s){} public void requireCanReadSourceBibliography(UUID t,HistoricalSourceId s){}
  }
  private static class InMemoryRepository implements HistoricalSourceRepository {
   final Map<UUID,Map<UUID,HistoricalSource>> sources=new HashMap<>(); final Map<UUID,Map<UUID,HistoricalClaim>> claims=new HashMap<>();
-  final Map<UUID,List<ClaimEvidence>> evidence=new HashMap<>(); final Map<UUID,List<SourceAssessment>> assessments=new HashMap<>(); final Map<UUID,List<SourceAssessmentReview>> reviews=new HashMap<>(); final Map<UUID,List<SourceContributor>> contributors=new HashMap<>(); final Map<UUID,List<SourceEdition>> editions=new HashMap<>(); final Map<UUID,List<ArchivalHolding>> holdings=new HashMap<>(); final Map<UUID,List<ArchivalCatalogIdentifier>> identifiers=new HashMap<>(); final Map<UUID,List<SourceRelationship>> sourceRelationships=new HashMap<>();
+  final Map<UUID,List<ClaimEvidence>> evidence=new HashMap<>(); final Map<UUID,List<ClaimEvidenceReview>> evidenceReviews=new HashMap<>(); final Map<UUID,List<SourceAssessment>> assessments=new HashMap<>(); final Map<UUID,List<SourceAssessmentReview>> reviews=new HashMap<>(); final Map<UUID,List<SourceContributor>> contributors=new HashMap<>(); final Map<UUID,List<SourceEdition>> editions=new HashMap<>(); final Map<UUID,List<ArchivalHolding>> holdings=new HashMap<>(); final Map<UUID,List<ArchivalCatalogIdentifier>> identifiers=new HashMap<>(); final Map<UUID,List<SourceRelationship>> sourceRelationships=new HashMap<>();
   public boolean register(UUID t,HistoricalSource s){return sources.computeIfAbsent(t,k->new HashMap<>()).putIfAbsent(s.id().value(),s)==null;}
   public Optional<HistoricalSource> find(UUID t,HistoricalSourceId i){return Optional.ofNullable(sources.getOrDefault(t,Map.of()).get(i.value()));}
   public List<HistoricalSource> list(UUID t,int n){return sources.getOrDefault(t,Map.of()).values().stream().limit(n).toList();}
@@ -70,7 +77,10 @@ class HistoricalSourceServiceTest {
   public boolean createClaim(UUID t,HistoricalClaim c){return claims.computeIfAbsent(t,k->new HashMap<>()).putIfAbsent(c.id().value(),c)==null;}
   public Optional<HistoricalClaim> findClaim(UUID t,HistoricalClaimId i){return Optional.ofNullable(claims.getOrDefault(t,Map.of()).get(i.value()));}
   public boolean appendEvidence(UUID t,ClaimEvidence e){evidence.computeIfAbsent(t,k->new ArrayList<>()).add(e);return true;}
+  public Optional<ClaimEvidence> findEvidence(UUID t,HistoricalClaimId c,UUID id){return evidence.getOrDefault(t,List.of()).stream().filter(e->e.claimId().equals(c)&&e.id().equals(id)).findFirst();}
   public List<ClaimEvidence> listEvidence(UUID t,HistoricalClaimId c,int n){return evidence.getOrDefault(t,List.of()).stream().filter(e->e.claimId().equals(c)).limit(n).toList();}
+  public boolean appendEvidenceReview(UUID t,ClaimEvidenceReview r){evidenceReviews.computeIfAbsent(t,k->new ArrayList<>()).add(r);return true;}
+  public List<ClaimEvidenceReview> listEvidenceReviews(UUID t,UUID e,int n){return evidenceReviews.getOrDefault(t,List.of()).stream().filter(r->r.evidenceId().equals(e)).limit(n).toList();}
   public boolean appendAssessment(UUID t,SourceAssessment a){assessments.computeIfAbsent(t,k->new ArrayList<>()).add(a);return true;}
   public List<SourceAssessment> listAssessments(UUID t,HistoricalSourceId s,int n){return assessments.getOrDefault(t,List.of()).stream().filter(a->a.sourceId().equals(s)).limit(n).toList();}
   public Optional<SourceAssessment> findAssessment(UUID t,UUID id){return assessments.getOrDefault(t,List.of()).stream().filter(a->a.id().equals(id)).findFirst();}

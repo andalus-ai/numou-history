@@ -26,7 +26,7 @@ class JdbcHistoricalSourceRepositoryIntegrationTest {
    s.execute("CREATE ROLE history_app LOGIN PASSWORD 'history-password' NOSUPERUSER NOBYPASSRLS");
    s.execute("GRANT USAGE ON SCHEMA public TO history_app");
    s.execute("GRANT SELECT, INSERT, UPDATE ON historical_source TO history_app");
-   s.execute("GRANT SELECT, INSERT ON historical_source_revision, historical_claim, historical_claim_revision, historical_claim_evidence, historical_source_assessment, historical_source_assessment_review, historical_source_contributor, historical_source_edition, historical_archival_holding, historical_archival_catalog_identifier, historical_source_relationship, historical_source_ingestion, historical_source_extraction TO history_app");
+   s.execute("GRANT SELECT, INSERT ON historical_source_revision, historical_claim, historical_claim_revision, historical_claim_evidence, historical_claim_evidence_review, historical_source_assessment, historical_source_assessment_review, historical_source_contributor, historical_source_edition, historical_archival_holding, historical_archival_catalog_identifier, historical_source_relationship, historical_source_ingestion, historical_source_extraction TO history_app");
    s.execute("GRANT SELECT, INSERT, UPDATE ON historical_claim_lifecycle_head TO history_app");
    s.execute("GRANT SELECT, INSERT, UPDATE ON historical_source_ingestion_dispatch TO history_app");
    s.execute("GRANT SELECT, INSERT ON historical_source_ingestion_dispatch_event TO history_app");
@@ -58,6 +58,23 @@ class JdbcHistoricalSourceRepositoryIntegrationTest {
   assertTrue(repository.appendEvidence(tenant,evidence));
   assertEquals(1,repository.listEvidence(tenant,claim.id(),20).size());
   assertEquals(archived.revision(),repository.listEvidence(tenant,claim.id(),20).get(0).sourceRevision());
+  var acceptedEvidenceReview=ClaimEvidenceReview.create(evidence.id(),claim.id(),claim.revision(),EvidenceReviewDecision.ACCEPT,
+   "Passage directly supports the claim.","actor:editor",now.plusSeconds(3));
+  assertTrue(repository.appendEvidenceReview(tenant,acceptedEvidenceReview));
+  assertEquals(acceptedEvidenceReview,repository.listEvidenceReviews(tenant,evidence.id(),20).get(0));
+  assertTrue(repository.hasAcceptedSupportingEvidence(tenant,claim.id(),claim.revision()));
+  var laterRejection=ClaimEvidenceReview.create(evidence.id(),claim.id(),claim.revision(),EvidenceReviewDecision.REJECT,
+   "A provenance concern was identified.","actor:senior-editor",now.plusSeconds(4));
+  assertTrue(repository.appendEvidenceReview(tenant,laterRejection));
+  assertFalse(repository.hasAcceptedSupportingEvidence(tenant,claim.id(),claim.revision()));
+  assertTrue(repository.listEvidenceReviews(otherTenant,evidence.id(),20).isEmpty());
+  assertFalse(repository.hasAcceptedSupportingEvidence(otherTenant,claim.id(),claim.revision()));
+  assertThrows(java.sql.SQLException.class,()->{
+   try(var connection=java.sql.DriverManager.getConnection(POSTGRES.getJdbcUrl(),POSTGRES.getUsername(),POSTGRES.getPassword());
+       var statement=connection.prepareStatement("update historical_claim_evidence_review set rationale=? where tenant_id=? and review_id=?")) {
+    statement.setString(1,"rewritten review"); statement.setObject(2,tenant); statement.setObject(3,acceptedEvidenceReview.id()); statement.executeUpdate();
+   }
+  });
   assertThrows(IllegalStateException.class,()->repository.appendEvidence(tenant,
    ClaimEvidence.create(claim.id(),source.id(),archived.revision()+1,EvidenceRelation.SUPPORTS,
     EvidenceLocatorType.PAGE,"p. 18","Unknown source revision",now.plusSeconds(2))));
