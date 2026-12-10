@@ -15,7 +15,7 @@ class HistoricalSourceServiceTest {
   assertEquals(source.id(),evidence.sourceId()); assertEquals(source.revision(),evidence.sourceRevision()); assertEquals(1,service.listEvidence(claim.id(),10).size());
   var review=service.reviewEvidence(claim.id(),evidence.id(),claim.revision(),EvidenceReviewDecision.ACCEPT,
    "The cited passage directly supports the proposition.","actor:editor");
-  assertEquals(evidence.id(),review.evidenceId());
+  assertEquals(evidence.id(),review.evidenceId());\n  assertEquals(claim.id(),review.claimId());
   assertEquals(1,service.listEvidenceReviews(claim.id(),evidence.id(),10).size());
   assertThrows(HistoricalSourceConflictException.class,()->service.reviewEvidence(claim.id(),evidence.id(),
    claim.revision()+1,EvidenceReviewDecision.ACCEPT,"Stale claim revision","actor:editor"));
