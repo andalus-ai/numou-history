@@ -12,7 +12,7 @@ class HistoricalSourceServiceTest {
   var source=service.register(HistoricalSourceKind.BOOK,"Chronicle",null,null,null,null,"c. 1200 CE","id");
   var claim=service.createClaim("EVENT","event-1","A settlement was founded.");
   var evidence=service.attachEvidence(claim.id(),source.id(),EvidenceRelation.SUPPORTS,EvidenceLocatorType.PAGE,"p. 12","Founding account");
-  assertEquals(source.id(),evidence.sourceId()); assertEquals(1,service.listEvidence(claim.id(),10).size());
+  assertEquals(source.id(),evidence.sourceId()); assertEquals(source.revision(),evidence.sourceRevision()); assertEquals(1,service.listEvidence(claim.id(),10).size());
  }
  @Test void assessmentsRequireMethodologyAndKeepEditorialReviewAsSeparateHistory() {
   var repo=new InMemoryRepository(); var tenant=UUID.randomUUID(); var service=new HistoricalSourceService(repo,()->tenant,new AllowAll(),Clock.systemUTC());
