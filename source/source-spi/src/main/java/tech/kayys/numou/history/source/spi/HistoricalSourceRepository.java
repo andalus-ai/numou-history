@@ -14,6 +14,7 @@ public interface HistoricalSourceRepository {
  Optional<HistoricalClaim> findClaim(UUID tenantId, HistoricalClaimId id);
  boolean appendEvidence(UUID tenantId, ClaimEvidence evidence);
  List<ClaimEvidence> listEvidence(UUID tenantId, HistoricalClaimId claimId, int limit);
+ Optional<ClaimEvidence> findEvidence(UUID tenantId, HistoricalClaimId claimId, UUID evidenceId);
  boolean appendEvidenceReview(UUID tenantId, ClaimEvidenceReview review);
  List<ClaimEvidenceReview> listEvidenceReviews(UUID tenantId, UUID evidenceId, int limit);
  boolean appendAssessment(UUID tenantId, SourceAssessment assessment);
