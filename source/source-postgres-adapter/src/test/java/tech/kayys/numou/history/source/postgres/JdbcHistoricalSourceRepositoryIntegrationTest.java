@@ -58,7 +58,7 @@ class JdbcHistoricalSourceRepositoryIntegrationTest {
   assertTrue(repository.appendEvidence(tenant,evidence));
   assertEquals(1,repository.listEvidence(tenant,claim.id(),20).size());
   assertEquals(archived.revision(),repository.listEvidence(tenant,claim.id(),20).get(0).sourceRevision());
-  var acceptedEvidenceReview=ClaimEvidenceReview.create(evidence.id(),claim.revision(),EvidenceReviewDecision.ACCEPT,
+  var acceptedEvidenceReview=ClaimEvidenceReview.create(evidence.id(),claim.id(),claim.revision(),EvidenceReviewDecision.ACCEPT,
    "Passage directly supports the claim.","actor:editor",now.plusSeconds(3));
   assertTrue(repository.appendEvidenceReview(tenant,acceptedEvidenceReview));
   assertEquals(acceptedEvidenceReview,repository.listEvidenceReviews(tenant,evidence.id(),20).get(0));
