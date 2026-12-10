@@ -84,6 +84,29 @@ public final class HistoricalSourceService {
   items.forEach(item->authorization.requireCanReadSource(tenant,item.sourceId()));
   return List.copyOf(items);
  }
+ public ClaimEvidenceReview reviewEvidence(HistoricalClaimId claimId, UUID evidenceId, long expectedClaimRevision,
+   EvidenceReviewDecision decision, String rationale, String reviewerRef) {
+  var tenant=requireTenant(); Objects.requireNonNull(claimId); Objects.requireNonNull(evidenceId);
+  authorization.requireCanReviewEvidence(tenant,claimId,evidenceId,reviewerRef);
+  var claim=repository.findClaim(tenant,claimId).orElseThrow(()->new IllegalArgumentException("Historical claim not found"));
+  if(claim.revision()!=expectedClaimRevision)
+   throw new HistoricalSourceConflictException("Claim revision changed; reload before reviewing evidence");
+  var evidence=repository.listEvidence(tenant,claimId,200).stream()
+   .filter(item->item.id().equals(evidenceId)).findFirst()
+   .orElseThrow(()->new IllegalArgumentException("Evidence does not belong to claim"));
+  var review=ClaimEvidenceReview.create(evidenceId,expectedClaimRevision,decision,rationale,reviewerRef,clock.instant());
+  if(!repository.appendEvidenceReview(tenant,review))
+   throw new HistoricalSourceConflictException("Evidence review could not be appended");
+  return review;
+ }
+ public List<ClaimEvidenceReview> listEvidenceReviews(HistoricalClaimId claimId, UUID evidenceId, int limit) {
+  var tenant=requireTenant(); Objects.requireNonNull(claimId); Objects.requireNonNull(evidenceId); validateLimit(limit);
+  authorization.requireCanReadClaim(tenant,claimId);
+  if(repository.findClaim(tenant,claimId).isEmpty()) return List.of();
+  boolean belongs=repository.listEvidence(tenant,claimId,200).stream().anyMatch(item->item.id().equals(evidenceId));
+  if(!belongs) return List.of();
+  return List.copyOf(repository.listEvidenceReviews(tenant,evidenceId,limit));
+ }
  public SourceAssessment assessSource(HistoricalSourceId sourceId, SourceAssessmentDimension dimension,
    SourceAssessmentConclusion conclusion, String rationale, String methodologyId, String methodologyVersion, String assessorRef) {
   var tenant=requireTenant(); Objects.requireNonNull(sourceId);
