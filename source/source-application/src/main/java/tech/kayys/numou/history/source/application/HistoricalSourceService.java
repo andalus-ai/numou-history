@@ -94,7 +94,7 @@ public final class HistoricalSourceService {
   var evidence=repository.listEvidence(tenant,claimId,200).stream()
    .filter(item->item.id().equals(evidenceId)).findFirst()
    .orElseThrow(()->new IllegalArgumentException("Evidence does not belong to claim"));
-  var review=ClaimEvidenceReview.create(evidenceId,expectedClaimRevision,decision,rationale,reviewerRef,clock.instant());
+  var review=ClaimEvidenceReview.create(evidenceId,claimId,expectedClaimRevision,decision,rationale,reviewerRef,clock.instant());
   if(!repository.appendEvidenceReview(tenant,review))
    throw new HistoricalSourceConflictException("Evidence review could not be appended");
   return review;
