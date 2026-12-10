@@ -64,9 +64,19 @@ class JdbcHistoricalSourceRepositoryIntegrationTest {
   assertEquals(acceptedEvidenceReview,repository.listEvidenceReviews(tenant,evidence.id(),20).get(0));
   assertTrue(repository.hasAcceptedSupportingEvidence(tenant,claim.id(),claim.revision()));
   var laterRejection=ClaimEvidenceReview.create(evidence.id(),claim.id(),claim.revision(),EvidenceReviewDecision.REJECT,
-   "A provenance concern was identified.","actor:senior-editor",now.plusSeconds(4));
+   "A provenance concern was identified.","actor:senior-editor",now.plusSeconds(2));
   assertTrue(repository.appendEvidenceReview(tenant,laterRejection));
+  var reviewHistory=repository.listEvidenceReviews(tenant,evidence.id(),20);
+  assertEquals(acceptedEvidenceReview.id(),reviewHistory.get(0).id());
+  assertEquals(laterRejection.id(),reviewHistory.get(1).id());
   assertFalse(repository.hasAcceptedSupportingEvidence(tenant,claim.id(),claim.revision()));
+  var latestClaimRevision=repository.findLatestClaimRevision(tenant,claim.id()).orElseThrow();
+  var revisedClaim=latestClaimRevision.next(latestClaimRevision.statement(),HistoricalClaimStatus.DRAFT,
+   "Open a new editorial revision", "actor:author", now.plusSeconds(5), null);
+  assertTrue(repository.appendClaimRevision(tenant,revisedClaim,latestClaimRevision.revision()));
+  var staleReview=ClaimEvidenceReview.create(evidence.id(),claim.id(),claim.revision(),EvidenceReviewDecision.ACCEPT,
+   "Stale review must not attach to the newer claim revision.","actor:editor",now.plusSeconds(6));
+  assertFalse(repository.appendEvidenceReview(tenant,staleReview));
   assertTrue(repository.listEvidenceReviews(otherTenant,evidence.id(),20).isEmpty());
   assertFalse(repository.hasAcceptedSupportingEvidence(otherTenant,claim.id(),claim.revision()));
   assertThrows(java.sql.SQLException.class,()->{
