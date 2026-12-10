@@ -169,7 +169,6 @@ public final class JdbcHistoricalSourceRepository implements HistoricalSourceRep
   String sql="select exists (select 1 from historical_claim_evidence e join historical_claim_evidence_review r on r.tenant_id=e.tenant_id and r.evidence_id=e.evidence_id where e.tenant_id=? and e.claim_id=? and e.relation='SUPPORTS' and r.claim_revision=? and r.decision='ACCEPT' and not exists (select 1 from historical_claim_evidence_review newer where newer.tenant_id=r.tenant_id and newer.evidence_id=r.evidence_id and (newer.reviewed_at>r.reviewed_at or (newer.reviewed_at=r.reviewed_at and newer.review_id>r.review_id))))";
   try(PreparedStatement p=c.prepareStatement(sql)){p.setObject(1,tenant);p.setObject(2,claimId.value());p.setLong(3,claimRevision);try(ResultSet rs=p.executeQuery()){rs.next();return rs.getBoolean(1);}}
  }
- }
  @Override public boolean appendAssessment(UUID tenant,SourceAssessment assessment) {
   Objects.requireNonNull(tenant); Objects.requireNonNull(assessment);
   return write(tenant,c->{try(PreparedStatement p=c.prepareStatement("insert into historical_source_assessment(tenant_id,assessment_id,source_id,dimension,conclusion,rationale,methodology_id,methodology_version,assessor_ref,assessed_at) values (?,?,?,?,?,?,?,?,?,?)")){
