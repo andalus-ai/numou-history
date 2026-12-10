@@ -75,7 +75,7 @@ class HistoricalSourceServiceTest {
   public boolean revise(UUID t,HistoricalSource s,long expected){var m=sources.get(t);if(m==null)return false;var c=m.get(s.id().value());if(c==null||c.revision()!=expected)return false;m.put(s.id().value(),s);return true;}
   public boolean createClaim(UUID t,HistoricalClaim c){return claims.computeIfAbsent(t,k->new HashMap<>()).putIfAbsent(c.id().value(),c)==null;}
   public Optional<HistoricalClaim> findClaim(UUID t,HistoricalClaimId i){return Optional.ofNullable(claims.getOrDefault(t,Map.of()).get(i.value()));}
-  public boolean appendEvidence(UUID t,ClaimEvidence e){evidence.computeIfAbsent(t,k->new ArrayList<>()).add(e);return true;}
+  public boolean appendEvidence(UUID t,ClaimEvidence e){evidence.computeIfAbsent(t,k->new ArrayList<>()).add(e);return true;}\n  public Optional<ClaimEvidence> findEvidence(UUID t,HistoricalClaimId c,UUID id){return evidence.getOrDefault(t,List.of()).stream().filter(e->e.claimId().equals(c)&&e.id().equals(id)).findFirst();}
   public List<ClaimEvidence> listEvidence(UUID t,HistoricalClaimId c,int n){return evidence.getOrDefault(t,List.of()).stream().filter(e->e.claimId().equals(c)).limit(n).toList();}
   public boolean appendEvidenceReview(UUID t,ClaimEvidenceReview r){evidenceReviews.computeIfAbsent(t,k->new ArrayList<>()).add(r);return true;}
   public List<ClaimEvidenceReview> listEvidenceReviews(UUID t,UUID e,int n){return evidenceReviews.getOrDefault(t,List.of()).stream().filter(r->r.evidenceId().equals(e)).limit(n).toList();}
