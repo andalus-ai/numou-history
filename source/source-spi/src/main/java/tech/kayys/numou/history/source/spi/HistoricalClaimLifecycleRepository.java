@@ -11,4 +11,6 @@ public interface HistoricalClaimLifecycleRepository {
     Optional<HistoricalClaimRevision> findLatestClaimRevision(UUID tenantId, HistoricalClaimId claimId);
     List<HistoricalClaimRevision> listClaimRevisions(UUID tenantId, HistoricalClaimId claimId, int limit);
     boolean appendClaimRevision(UUID tenantId, HistoricalClaimRevision revision, long expectedRevision);
+    /** True only when at least one supporting evidence item has an ACCEPT review for this claim revision. */
+    boolean hasAcceptedSupportingEvidence(UUID tenantId, HistoricalClaimId claimId, long claimRevision);
 }
