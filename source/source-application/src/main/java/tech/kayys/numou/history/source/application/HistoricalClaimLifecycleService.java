@@ -85,6 +85,9 @@ public final class HistoricalClaimLifecycleService {
         else authorization.requireCanReviseClaim(tenant, claimId, actorRef);
         HistoricalClaimRevision current = current(tenant, claimId);
         requireExpected(current, expectedRevision);
+        if (status == HistoricalClaimStatus.ACCEPTED
+                && !repository.hasAcceptedSupportingEvidence(tenant, claimId, expectedRevision))
+            throw new IllegalStateException("claim acceptance requires at least one supporting evidence item accepted for the current claim revision");
         HistoricalClaimRevision next = current.next(current.statement(), status, reason, actorRef,
                 clock.instant(), replacement);
         if (!repository.appendClaimRevision(tenant, next, expectedRevision))
