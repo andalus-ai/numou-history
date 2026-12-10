@@ -63,7 +63,7 @@ class JdbcHistoricalSourceRepositoryIntegrationTest {
   assertTrue(repository.appendEvidenceReview(tenant,acceptedEvidenceReview));
   assertEquals(acceptedEvidenceReview,repository.listEvidenceReviews(tenant,evidence.id(),20).get(0));
   assertTrue(repository.hasAcceptedSupportingEvidence(tenant,claim.id(),claim.revision()));
-  var laterRejection=ClaimEvidenceReview.create(evidence.id(),claim.revision(),EvidenceReviewDecision.REJECT,
+  var laterRejection=ClaimEvidenceReview.create(evidence.id(),claim.id(),claim.revision(),EvidenceReviewDecision.REJECT,
    "A provenance concern was identified.","actor:senior-editor",now.plusSeconds(4));
   assertTrue(repository.appendEvidenceReview(tenant,laterRejection));
   assertFalse(repository.hasAcceptedSupportingEvidence(tenant,claim.id(),claim.revision()));
