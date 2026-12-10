@@ -84,6 +84,14 @@ public final class JdbcHistoricalSourceRepository implements HistoricalSourceRep
      if(HistoricalClaimStatus.SUPERSEDED.name().equals(rs.getString(2)))throw new IllegalStateException("superseded claims are terminal");
     }
    }
+   if(revision.status()==HistoricalClaimStatus.ACCEPTED) {
+    try(PreparedStatement evidenceLock=c.prepareStatement("select evidence_id from historical_claim_evidence where tenant_id=? and claim_id=? and relation='SUPPORTS' for update")) {
+     evidenceLock.setObject(1,tenant); evidenceLock.setObject(2,revision.claimId().value());
+     try(ResultSet rs=evidenceLock.executeQuery()){while(rs.next()) { /* lock every candidate evidence row */ }}
+    }
+    if(!hasAcceptedSupportingEvidence(c,tenant,revision.claimId(),expectedRevision))
+     throw new IllegalStateException("claim acceptance requires accepted supporting evidence for the current revision");
+   }
    if(revision.supersededByClaimId()!=null){
     try(PreparedStatement target=c.prepareStatement("select current_status from historical_claim_lifecycle_head where tenant_id=? and claim_id=? for update")){
      target.setObject(1,tenant);target.setObject(2,revision.supersededByClaimId().value());
@@ -155,9 +163,12 @@ public final class JdbcHistoricalSourceRepository implements HistoricalSourceRep
  }
  @Override public boolean hasAcceptedSupportingEvidence(UUID tenant,HistoricalClaimId claimId,long claimRevision) {
   Objects.requireNonNull(tenant);Objects.requireNonNull(claimId);if(claimRevision<1)throw new IllegalArgumentException("claim revision must be positive");
-  return read(tenant,c->{String sql="select exists (select 1 from historical_claim_evidence e join historical_claim_evidence_review r on r.tenant_id=e.tenant_id and r.evidence_id=e.evidence_id where e.tenant_id=? and e.claim_id=? and e.relation='SUPPORTS' and r.claim_revision=? and r.decision='ACCEPT' and not exists (select 1 from historical_claim_evidence_review newer where newer.tenant_id=r.tenant_id and newer.evidence_id=r.evidence_id and (newer.reviewed_at>r.reviewed_at or (newer.reviewed_at=r.reviewed_at and newer.review_id>r.review_id))))";
-   try(PreparedStatement p=c.prepareStatement(sql)){p.setObject(1,tenant);p.setObject(2,claimId.value());p.setLong(3,claimRevision);try(ResultSet rs=p.executeQuery()){rs.next();return rs.getBoolean(1);}}
-  });
+  return read(tenant,c->hasAcceptedSupportingEvidence(c,tenant,claimId,claimRevision));
+ }
+ private boolean hasAcceptedSupportingEvidence(Connection c,UUID tenant,HistoricalClaimId claimId,long claimRevision)throws SQLException {
+  String sql="select exists (select 1 from historical_claim_evidence e join historical_claim_evidence_review r on r.tenant_id=e.tenant_id and r.evidence_id=e.evidence_id where e.tenant_id=? and e.claim_id=? and e.relation='SUPPORTS' and r.claim_revision=? and r.decision='ACCEPT' and not exists (select 1 from historical_claim_evidence_review newer where newer.tenant_id=r.tenant_id and newer.evidence_id=r.evidence_id and (newer.reviewed_at>r.reviewed_at or (newer.reviewed_at=r.reviewed_at and newer.review_id>r.review_id))))";
+  try(PreparedStatement p=c.prepareStatement(sql)){p.setObject(1,tenant);p.setObject(2,claimId.value());p.setLong(3,claimRevision);try(ResultSet rs=p.executeQuery()){rs.next();return rs.getBoolean(1);}}
+ }
  }
  @Override public boolean appendAssessment(UUID tenant,SourceAssessment assessment) {
   Objects.requireNonNull(tenant); Objects.requireNonNull(assessment);
