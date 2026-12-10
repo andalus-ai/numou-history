@@ -91,8 +91,7 @@ public final class HistoricalSourceService {
   var claim=repository.findClaim(tenant,claimId).orElseThrow(()->new IllegalArgumentException("Historical claim not found"));
   if(claim.revision()!=expectedClaimRevision)
    throw new HistoricalSourceConflictException("Claim revision changed; reload before reviewing evidence");
-  var evidence=repository.listEvidence(tenant,claimId,200).stream()
-   .filter(item->item.id().equals(evidenceId)).findFirst()
+  var evidence=repository.findEvidence(tenant,claimId,evidenceId)
    .orElseThrow(()->new IllegalArgumentException("Evidence does not belong to claim"));
   var review=ClaimEvidenceReview.create(evidenceId,claimId,expectedClaimRevision,decision,rationale,reviewerRef,clock.instant());
   if(!repository.appendEvidenceReview(tenant,review))
