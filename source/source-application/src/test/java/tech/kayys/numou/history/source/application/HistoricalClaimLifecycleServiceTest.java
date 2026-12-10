@@ -80,7 +80,8 @@ class HistoricalClaimLifecycleServiceTest {
     }
 
     private static final class InMemoryRepository implements HistoricalClaimLifecycleRepository {
-        private final Map<UUID, List<HistoricalClaimRevision>> revisions = new HashMap<>();\n        boolean acceptedSupportingEvidence;
+        private final Map<UUID, List<HistoricalClaimRevision>> revisions = new HashMap<>();
+        boolean acceptedSupportingEvidence;
         InMemoryRepository(HistoricalClaimRevision initial) { add(initial); }
         void add(HistoricalClaimRevision revision) {
             revisions.computeIfAbsent(revision.claimId().value(), ignored -> new ArrayList<>()).add(revision);
@@ -93,7 +94,8 @@ class HistoricalClaimLifecycleServiceTest {
             return revisions.getOrDefault(id.value(), List.of()).stream()
                     .sorted(Comparator.comparingLong(HistoricalClaimRevision::revision)).limit(limit).toList();
         }
-        public boolean hasAcceptedSupportingEvidence(UUID tenant, HistoricalClaimId claimId, long claimRevision) { return acceptedSupportingEvidence; }\n        public boolean appendClaimRevision(UUID tenant, HistoricalClaimRevision revision, long expected) {
+        public boolean hasAcceptedSupportingEvidence(UUID tenant, HistoricalClaimId claimId, long claimRevision) { return acceptedSupportingEvidence; }
+        public boolean appendClaimRevision(UUID tenant, HistoricalClaimRevision revision, long expected) {
             var current = findLatestClaimRevision(tenant, revision.claimId());
             if (current.isEmpty() || current.get().revision() != expected) return false;
             add(revision);
