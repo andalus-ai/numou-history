@@ -151,13 +151,23 @@ public final class JdbcHistoricalSourceRepository implements HistoricalSourceRep
  }
  @Override public boolean appendEvidenceReview(UUID tenant,ClaimEvidenceReview review) {
   Objects.requireNonNull(tenant); Objects.requireNonNull(review);
-  return write(tenant,c->{try(PreparedStatement p=c.prepareStatement("insert into historical_claim_evidence_review(tenant_id,review_id,evidence_id,claim_id,claim_revision,decision,rationale,reviewer_ref,reviewed_at) values (?,?,?,?,?,?,?,?,?)")){
-   p.setObject(1,tenant);p.setObject(2,review.id());p.setObject(3,review.evidenceId());p.setObject(4,review.claimId().value());p.setLong(5,review.claimRevision());p.setString(6,review.decision().name());p.setString(7,review.rationale());p.setString(8,review.reviewerRef());p.setTimestamp(9,Timestamp.from(review.reviewedAt()));p.executeUpdate();return true;
-  }},false);
+  return write(tenant,c->{
+   // Serialize review writes with claim revision changes. The application check is
+   // useful feedback, but this lock is the authoritative concurrency fence.
+   try(PreparedStatement lock=c.prepareStatement("select current_revision from historical_claim_lifecycle_head where tenant_id=? and claim_id=? for update")) {
+    lock.setObject(1,tenant); lock.setObject(2,review.claimId().value());
+    try(ResultSet rs=lock.executeQuery()) {
+     if(!rs.next() || rs.getLong(1)!=review.claimRevision()) return false;
+    }
+   }
+   try(PreparedStatement p=c.prepareStatement("insert into historical_claim_evidence_review(tenant_id,review_id,evidence_id,claim_id,claim_revision,decision,rationale,reviewer_ref,reviewed_at) values (?,?,?,?,?,?,?,?,?)")){
+    p.setObject(1,tenant);p.setObject(2,review.id());p.setObject(3,review.evidenceId());p.setObject(4,review.claimId().value());p.setLong(5,review.claimRevision());p.setString(6,review.decision().name());p.setString(7,review.rationale());p.setString(8,review.reviewerRef());p.setTimestamp(9,Timestamp.from(review.reviewedAt()));p.executeUpdate();return true;
+   }
+  },false);
  }
  @Override public List<ClaimEvidenceReview> listEvidenceReviews(UUID tenant,UUID evidenceId,int limit) {
   Objects.requireNonNull(tenant);Objects.requireNonNull(evidenceId);checkLimit(limit);
-  return read(tenant,c->{try(PreparedStatement p=c.prepareStatement("select review_id,evidence_id,claim_id,claim_revision,decision,rationale,reviewer_ref,reviewed_at from historical_claim_evidence_review where tenant_id=? and evidence_id=? order by reviewed_at,review_id limit ?")){
+  return read(tenant,c->{try(PreparedStatement p=c.prepareStatement("select review_id,evidence_id,claim_id,claim_revision,decision,rationale,reviewer_ref,reviewed_at from historical_claim_evidence_review where tenant_id=? and evidence_id=? order by review_sequence limit ?")){
    p.setObject(1,tenant);p.setObject(2,evidenceId);p.setInt(3,limit);try(ResultSet rs=p.executeQuery()){List<ClaimEvidenceReview> out=new ArrayList<>();while(rs.next())out.add(new ClaimEvidenceReview(rs.getObject(1,UUID.class),rs.getObject(2,UUID.class),new HistoricalClaimId(rs.getObject(3,UUID.class)),rs.getLong(4),EvidenceReviewDecision.valueOf(rs.getString(5)),rs.getString(6),rs.getString(7),rs.getTimestamp(8).toInstant()));return List.copyOf(out);}
   }});
  }
@@ -166,7 +176,7 @@ public final class JdbcHistoricalSourceRepository implements HistoricalSourceRep
   return read(tenant,c->hasAcceptedSupportingEvidence(c,tenant,claimId,claimRevision));
  }
  private boolean hasAcceptedSupportingEvidence(Connection c,UUID tenant,HistoricalClaimId claimId,long claimRevision)throws SQLException {
-  String sql="select exists (select 1 from historical_claim_evidence e join historical_claim_evidence_review r on r.tenant_id=e.tenant_id and r.evidence_id=e.evidence_id where e.tenant_id=? and e.claim_id=? and e.relation='SUPPORTS' and r.claim_revision=? and r.decision='ACCEPT' and not exists (select 1 from historical_claim_evidence_review newer where newer.tenant_id=r.tenant_id and newer.evidence_id=r.evidence_id and (newer.reviewed_at>r.reviewed_at or (newer.reviewed_at=r.reviewed_at and newer.review_id>r.review_id))))";
+  String sql="select exists (select 1 from historical_claim_evidence e join historical_claim_evidence_review r on r.tenant_id=e.tenant_id and r.evidence_id=e.evidence_id where e.tenant_id=? and e.claim_id=? and e.relation='SUPPORTS' and r.claim_revision=? and r.decision='ACCEPT' and not exists (select 1 from historical_claim_evidence_review newer where newer.tenant_id=r.tenant_id and newer.evidence_id=r.evidence_id and newer.review_sequence>r.review_sequence and newer.claim_revision=r.claim_revision))";
   try(PreparedStatement p=c.prepareStatement(sql)){p.setObject(1,tenant);p.setObject(2,claimId.value());p.setLong(3,claimRevision);try(ResultSet rs=p.executeQuery()){rs.next();return rs.getBoolean(1);}}
  }
  @Override public boolean appendAssessment(UUID tenant,SourceAssessment assessment) {
