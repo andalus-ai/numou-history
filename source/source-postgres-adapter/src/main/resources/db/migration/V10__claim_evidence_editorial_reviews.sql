@@ -12,7 +12,7 @@ CREATE TABLE historical_claim_evidence_review (
     FOREIGN KEY (tenant_id, evidence_id)
         REFERENCES historical_claim_evidence (tenant_id, evidence_id)
 );
-CREATE INDEX historical_claim_evidence_review_history_idx
+ALTER TABLE historical_claim_evidence ADD CONSTRAINT historical_claim_evidence_identity_uq\n    UNIQUE (tenant_id, evidence_id, claim_id);\n\nCREATE INDEX historical_claim_evidence_review_history_idx
     ON historical_claim_evidence_review (tenant_id, evidence_id, reviewed_at, review_id);
 CREATE INDEX historical_claim_evidence_review_acceptance_idx
     ON historical_claim_evidence_review (tenant_id, evidence_id, claim_revision, decision);
