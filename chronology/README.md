@@ -16,6 +16,7 @@ Framework-free Java 21 domain module for dates that cannot be represented faithf
   arithmetic. Conversion uses checked arithmetic; values outside the signed-long day axis fail
   rather than wrap.
 - Compares dates and closed date ranges across registered calendars using inclusive precision bounds.
+- Represents quantified date uncertainty with explicit inclusive earliest/latest bounds; compares it as definitely before/after, same possible interval, or possibly overlapping.
 
 ## Semantics and limitations
 
