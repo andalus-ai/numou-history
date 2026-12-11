@@ -20,6 +20,9 @@ public record HistoricalDateUncertainty(
         if (!earliestPossible.calendarSystem().equals(latestPossible.calendarSystem())) {
             throw new IllegalArgumentException("Uncertainty endpoints must use the same calendar system");
         }
+        if (earliestPossible.approximate() || latestPossible.approximate()) {
+            throw new IllegalArgumentException("Uncertainty endpoints must be explicit bounds, not unquantified approximations");
+        }
         if (earliestPossible.compareNominallyTo(latestPossible) > 0) {
             throw new IllegalArgumentException("Earliest possible date must not be after latest possible date");
         }
