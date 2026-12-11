@@ -1,0 +1,36 @@
+name: History chronology CI
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "chronology/**"
+      - ".github/workflows/history-chronology-ci.yml"
+  push:
+    branches: ["**"]
+    paths:
+      - "chronology/**"
+      - ".github/workflows/history-chronology-ci.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: history-chronology-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  chronology-verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Verify chronology domain and tests
+        run: mvn -B -ntp -f chronology/pom.xml verify
