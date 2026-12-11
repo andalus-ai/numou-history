@@ -31,10 +31,13 @@ public record HistoricalDateUncertainty(
 
     public static HistoricalDateUncertainty exact(HistoricalDate date) {
         Objects.requireNonNull(date, "Date is required");
+        if (date.approximate()) {
+            throw new IllegalArgumentException("An unquantified approximate date cannot be treated as exact");
+        }
         return new HistoricalDateUncertainty(date, date, date.originalExpression());
     }
 
     public boolean isExactNominalDate() {
-        return earliestPossible.equals(latestPossible);
+        return earliestPossible.equals(latestPossible) && !earliestPossible.approximate();
     }
 }
