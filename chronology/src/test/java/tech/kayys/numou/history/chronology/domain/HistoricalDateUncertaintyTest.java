@@ -35,7 +35,8 @@ class HistoricalDateUncertaintyTest {
     void approximateDateCannotBeWrappedAsExactUncertainty() {
         HistoricalDate approximate = HistoricalDate.year(1200, GREGORIAN).asApproximate("c. 1200 CE");
         assertThrows(IllegalArgumentException.class, () -> HistoricalDateUncertainty.exact(approximate));
-        assertFalse(new HistoricalDateUncertainty(approximate, approximate, "c. 1200 CE").isExactNominalDate());
+        assertThrows(IllegalArgumentException.class,
+                () -> new HistoricalDateUncertainty(approximate, approximate, "c. 1200 CE"));
     }
 
     @Test
