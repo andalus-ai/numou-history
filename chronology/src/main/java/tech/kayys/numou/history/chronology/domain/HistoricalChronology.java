@@ -89,6 +89,45 @@ public final class HistoricalChronology {
         return Optional.of(converted.asApproximate(""));
     }
 
+    /**
+     * Compares explicitly bounded date uncertainties. The result distinguishes
+     * a definite temporal ordering from an overlap that remains possible.
+     * Approximation flags alone are intentionally not expanded into bounds.
+     */
+    public Optional<UncertainTemporalRelation> compare(
+            HistoricalDateUncertainty left, HistoricalDateUncertainty right) {
+        Objects.requireNonNull(left, "Left uncertainty is required");
+        Objects.requireNonNull(right, "Right uncertainty is required");
+        Optional<AbsoluteDayRange> leftBounds = uncertaintyBounds(left);
+        Optional<AbsoluteDayRange> rightBounds = uncertaintyBounds(right);
+        if (leftBounds.isEmpty() || rightBounds.isEmpty()) return Optional.empty();
+
+        AbsoluteDayRange a = leftBounds.orElseThrow();
+        AbsoluteDayRange b = rightBounds.orElseThrow();
+        if (a.lastDay() < b.firstDay()) {
+            return Optional.of(UncertainTemporalRelation.DEFINITELY_BEFORE);
+        }
+        if (a.firstDay() > b.lastDay()) {
+            return Optional.of(UncertainTemporalRelation.DEFINITELY_AFTER);
+        }
+        if (a.equals(b)) {
+            return Optional.of(UncertainTemporalRelation.SAME_POSSIBLE_INTERVAL);
+        }
+        return Optional.of(UncertainTemporalRelation.POSSIBLY_OVERLAPS);
+    }
+
+    private Optional<AbsoluteDayRange> uncertaintyBounds(HistoricalDateUncertainty uncertainty) {
+        Optional<AbsoluteDayRange> earliest = bounds(uncertainty.earliestPossible());
+        Optional<AbsoluteDayRange> latest = bounds(uncertainty.latestPossible());
+        if (earliest.isEmpty() || latest.isEmpty()) return Optional.empty();
+        long firstDay = earliest.orElseThrow().firstDay();
+        long lastDay = latest.orElseThrow().lastDay();
+        if (firstDay > lastDay) {
+            throw new IllegalArgumentException("Uncertainty bounds resolve to an inverted absolute-day interval");
+        }
+        return Optional.of(new AbsoluteDayRange(firstDay, lastDay));
+    }
+
     public Optional<AbsoluteDayRange> bounds(HistoricalDate date) {
         Objects.requireNonNull(date, "Date is required");
         CalendarDateConverter converter = converters.get(date.calendarSystem());
