@@ -14,17 +14,7 @@ public final class JdbcHistoricalClaimRelationshipRepository implements Historic
     @Override public boolean appendRelation(UUID tenant, HistoricalClaimRelation x) {
         Objects.requireNonNull(tenant); Objects.requireNonNull(x);
         return write(tenant,c -> {
-            List<HistoricalClaimId> ids=new ArrayList<>(List.of(x.fromClaimId(),x.toClaimId()));
-            ids.sort(Comparator.comparing(id->id.value().toString()));
-            for(HistoricalClaimId id:ids) {
-                try(PreparedStatement p=c.prepareStatement("select current_revision from historical_claim_lifecycle_head where tenant_id=? and claim_id=? for update")) {
-                    p.setObject(1,tenant); p.setObject(2,id.value());
-                    try(ResultSet rs=p.executeQuery()) {
-                        long expected=id.equals(x.fromClaimId())?x.fromRevision():x.toRevision();
-                        if(!rs.next()||rs.getLong(1)!=expected) return false;
-                    }
-                }
-            }
+            // Composite foreign keys validate both exact revisions, including non-current revisions.
             try(PreparedStatement p=c.prepareStatement("insert into historical_claim_relation(tenant_id,relation_id,from_claim_id,from_revision,to_claim_id,to_revision,relation_type,rationale,actor_ref) values (?,?,?,?,?,?,?,?,?)")) {
                 p.setObject(1,tenant);p.setObject(2,x.id());p.setObject(3,x.fromClaimId().value());p.setLong(4,x.fromRevision());
                 p.setObject(5,x.toClaimId().value());p.setLong(6,x.toRevision());p.setString(7,x.type().name());
