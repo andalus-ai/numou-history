@@ -56,8 +56,9 @@ public final class JdbcHistoricalProjectionRebuildStore implements HistoricalPro
                 // SHARE conflicts with outbox INSERT's ROW EXCLUSIVE lock. Once acquired,
                 // all earlier event transactions have committed; later inserts receive
                 // a sequence above this run's immutable high-water mark.
+                if (outboxSource == OutboxSource.CLAIMS) setProjectionWorkerScope(c);
                 try (Statement lock = c.createStatement()) {
-                    lock.execute("LOCK TABLE historical_relationship_projection_outbox IN SHARE MODE");
+                    lock.execute("LOCK TABLE " + outboxSource.table + " IN SHARE MODE");
                 }
                 existing = find(c, tenantId, runId);
                 if (existing.isPresent()) {
@@ -66,20 +67,21 @@ public final class JdbcHistoricalProjectionRebuildStore implements HistoricalPro
                 }
                 long highWater;
                 try (Statement s = c.createStatement();
-                     ResultSet r = s.executeQuery("SELECT COALESCE(MAX(projection_sequence), 0) FROM historical_relationship_projection_outbox")) {
+                     ResultSet r = s.executeQuery("SELECT COALESCE(MAX(projection_sequence), 0) FROM " + outboxSource.table)) {
                     r.next();
                     highWater = r.getLong(1);
                 }
                 try (PreparedStatement s = c.prepareStatement("""
                         INSERT INTO historical_relationship_projection_rebuild_run
-                            (run_id, tenant_id, high_water_sequence, cursor_sequence, status, created_at, updated_at)
-                        VALUES (?, ?, ?, 0, 'RUNNING', ?, ?)
+                            (run_id, tenant_id, high_water_sequence, cursor_sequence, status, created_at, updated_at, source_kind)
+                        VALUES (?, ?, ?, 0, 'RUNNING', ?, ?, ?)
                         """)) {
                     s.setObject(1, runId);
                     s.setObject(2, tenantId);
                     s.setLong(3, highWater);
                     s.setTimestamp(4, Timestamp.from(now));
                     s.setTimestamp(5, Timestamp.from(now));
+                    s.setString(6, outboxSource.kind);
                     s.executeUpdate();
                 }
                 c.commit();
@@ -108,10 +110,11 @@ public final class JdbcHistoricalProjectionRebuildStore implements HistoricalPro
     }
 
     private Optional<RebuildRun> find(Connection c, UUID tenantId, UUID runId) throws SQLException {
-        String sql = "SELECT * FROM historical_relationship_projection_rebuild_run WHERE run_id=? AND tenant_id IS NOT DISTINCT FROM ?";
+        String sql = "SELECT * FROM historical_relationship_projection_rebuild_run WHERE run_id=? AND tenant_id IS NOT DISTINCT FROM ? AND source_kind=?";
         try (PreparedStatement s = c.prepareStatement(sql)) {
             s.setObject(1, runId);
             s.setObject(2, tenantId);
+            s.setString(3, outboxSource.kind);
             try (ResultSet r = s.executeQuery()) {
                 return r.next() ? Optional.of(mapRun(r)) : Optional.empty();
             }
