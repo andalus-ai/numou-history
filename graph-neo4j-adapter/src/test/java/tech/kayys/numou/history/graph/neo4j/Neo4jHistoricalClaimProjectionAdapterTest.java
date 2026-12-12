@@ -59,6 +59,21 @@ class Neo4jHistoricalClaimProjectionAdapterTest {
         assertThrows(IllegalStateException.class,()->adapter.project(conflicting));
     }
 
+    @Test void claimProjectionWritesIntoIsolatedRebuildGeneration() {
+        UUID tenant=UUID.randomUUID(),claim=UUID.randomUUID(),generation=UUID.randomUUID();
+        var generations=new Neo4jHistoricalProjectionGenerationStore(driver,"neo4j");
+        generations.create(tenant,generation,Instant.parse("2026-12-12T00:00:00Z"));
+        var event=event("history.claim.revision-appended",claim,1,tenant,
+            "{\"claimId\":\""+claim+"\",\"revision\":1,\"subjectKind\":\"PERSON\",\"subjectId\":\"person-stage\",\"statement\":\"Staged claim\",\"status\":\"DRAFT\",\"changeReason\":\"created\",\"actorRef\":\"editor\",\"recordedAt\":\"2026-12-12T00:00:00Z\",\"supersededByClaimId\":null}");
+        adapter.projectIntoGeneration(event,generation);
+        try(Session s=driver.session()) {
+            assertEquals(1,s.run("MATCH (v:HistoricalClaimRevision {scopeKey:$scope,claimId:$id}) RETURN count(v) AS n",
+                Values.parameters("scope",tenant+"::"+generation,"id",claim.toString())).single().get("n").asLong());
+            assertEquals(0,s.run("MATCH (v:HistoricalClaimRevision {scopeKey:$scope,claimId:$id}) RETURN count(v) AS n",
+                Values.parameters("scope",tenant.toString(),"id",claim.toString())).single().get("n").asLong());
+        }
+    }
+
     private static ClaimedProjectionEvent event(String type,UUID id,long revision,UUID tenant,String payload) {
         return new ClaimedProjectionEvent(UUID.randomUUID(),"event:"+type+":"+id+":"+revision,type,1,tenant,id,revision,
             payload,Instant.parse("2026-12-12T00:00:00Z"),1,1,UUID.randomUUID(),Instant.parse("2026-12-12T00:01:00Z"));
