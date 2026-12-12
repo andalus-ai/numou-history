@@ -117,7 +117,7 @@ class HistoricalDateUncertaintyTest {
 
         assertEquals(UncertainTemporalRelation.DEFINITELY_BEFORE,
                 CHRONOLOGY.compare(interval, HistoricalDate.year(1220, GREGORIAN)).orElseThrow());
-        assertEquals(UncertainTemporalRelation.DEFINITELY_AFTER,
+        assertEquals(UncertainTemporalRelation.DEFINITELY_BEFORE,
                 CHRONOLOGY.compare(HistoricalDate.year(1180, GREGORIAN), interval).orElseThrow());
         assertEquals(UncertainTemporalRelation.POSSIBLY_OVERLAPS,
                 CHRONOLOGY.compare(interval, HistoricalDate.month(1205, 6, GREGORIAN)).orElseThrow());
