@@ -342,7 +342,6 @@ public final class JdbcHistoricalProjectionRebuildStore implements HistoricalPro
                     s.setObject(4, tenantId);
                     s.setLong(5, expectedCursor);
                     s.setLong(6, expectedLifecycleVersion);
-                    s.setString(7, outboxSource.kind);
                     completed = s.executeUpdate() == 1;
                 }
                 c.commit();
