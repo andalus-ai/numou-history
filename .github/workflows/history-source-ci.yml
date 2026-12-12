@@ -33,4 +33,6 @@ jobs:
           java-version: "21"
           cache: maven
       - name: Verify source reactor and PostgreSQL integration tests
-        run: mvn -B -ntp -f source/pom.xml verify
+        run: |
+          mvn -B -ntp -f chronology/pom.xml install
+          mvn -B -ntp -f source/pom.xml verify
