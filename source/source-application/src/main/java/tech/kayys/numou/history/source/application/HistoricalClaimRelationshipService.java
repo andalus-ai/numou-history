@@ -8,17 +8,15 @@ import java.util.*;
 /** Tenant-authorized relationship and contradiction editorial use cases. */
 public final class HistoricalClaimRelationshipService {
     private final HistoricalSourceRepository sources;
-    private final HistoricalClaimLifecycleRepository lifecycle;
     private final HistoricalClaimRelationshipRepository relationships;
     private final HistoricalSourceTenantContext tenantContext;
     private final HistoricalClaimLifecycleAuthorizationPort authorization;
 
     public HistoricalClaimRelationshipService(HistoricalSourceRepository sources,
-            HistoricalClaimLifecycleRepository lifecycle, HistoricalClaimRelationshipRepository relationships,
-            HistoricalSourceTenantContext tenantContext, HistoricalClaimLifecycleAuthorizationPort authorization) {
-        this.sources=Objects.requireNonNull(sources); this.lifecycle=Objects.requireNonNull(lifecycle);
-        this.relationships=Objects.requireNonNull(relationships); this.tenantContext=Objects.requireNonNull(tenantContext);
-        this.authorization=Objects.requireNonNull(authorization);
+            HistoricalClaimRelationshipRepository relationships, HistoricalSourceTenantContext tenantContext,
+            HistoricalClaimLifecycleAuthorizationPort authorization) {
+        this.sources=Objects.requireNonNull(sources); this.relationships=Objects.requireNonNull(relationships);
+        this.tenantContext=Objects.requireNonNull(tenantContext); this.authorization=Objects.requireNonNull(authorization);
     }
 
     public HistoricalClaimRelation relate(HistoricalClaimRelation relation) {
@@ -26,13 +24,13 @@ public final class HistoricalClaimRelationshipService {
         UUID tenant=requireTenant();
         authorization.requireCanReviseClaim(tenant,relation.fromClaimId(),relation.actorRef());
         authorization.requireCanReadClaim(tenant,relation.toClaimId());
-        requireCurrentRevision(tenant,relation.fromClaimId(),relation.fromRevision());
-        requireCurrentRevision(tenant,relation.toClaimId(),relation.toRevision());
         if(sources.findClaim(tenant,relation.fromClaimId()).isEmpty()
                 || sources.findClaim(tenant,relation.toClaimId()).isEmpty())
             throw new IllegalArgumentException("Both related claims must exist in this tenant");
+        // Exact revision existence is enforced by same-tenant composite foreign keys in PostgreSQL.
+        // Historical revisions remain linkable after newer revisions are published.
         if(!relationships.appendRelation(tenant,relation))
-            throw new HistoricalSourceConflictException("Relationship already exists or a claim revision changed");
+            throw new HistoricalSourceConflictException("Relationship already exists or a referenced claim revision is unavailable");
         return relation;
     }
 
@@ -48,10 +46,11 @@ public final class HistoricalClaimRelationshipService {
         List<ClaimContradictionResolution> history=relationships.listResolutions(tenant,relationId,200);
         long next=history.isEmpty()?1:Math.addExact(history.get(history.size()-1).sequence(),1);
         ClaimContradictionResolution resolution=new ClaimContradictionResolution(
-                relationId,next,decision,rationale,actorRef,Instant.now());
+                relationId,next,decision,rationale,actorRef,Instant.EPOCH);
         if(!relationships.appendResolution(tenant,resolution))
             throw new HistoricalSourceConflictException("Contradiction resolution sequence changed; reload and retry");
-        return resolution;
+        List<ClaimContradictionResolution> persisted=relationships.listResolutions(tenant,relationId,200);
+        return persisted.get(persisted.size()-1);
     }
 
     public List<HistoricalClaimRelation> list(HistoricalClaimId claimId,int limit) {
@@ -68,11 +67,6 @@ public final class HistoricalClaimRelationshipService {
         return relationships.listResolutions(tenant,relationId,limit);
     }
 
-    private void requireCurrentRevision(UUID tenant,HistoricalClaimId id,long revision) {
-        HistoricalClaimRevision current=lifecycle.findLatestClaimRevision(tenant,id)
-                .orElseThrow(()->new IllegalArgumentException("Historical claim lifecycle not found"));
-        if(current.revision()!=revision) throw new HistoricalSourceConflictException("Relationship must target current claim revisions");
-    }
     private UUID requireTenant() {
         UUID tenant=tenantContext.requireTenantId();
         if(tenant==null) throw new IllegalStateException("Trusted tenant context is required");
