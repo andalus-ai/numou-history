@@ -46,7 +46,7 @@ public final class HistoricalClaimRelationshipService {
         List<ClaimContradictionResolution> history=relationships.listResolutions(tenant,relationId,200);
         long next=history.isEmpty()?1:Math.addExact(history.get(history.size()-1).sequence(),1);
         ClaimContradictionResolution resolution=new ClaimContradictionResolution(
-                relationId,next,decision,rationale,actorRef,Instant.EPOCH);
+                relationId,next,decision,rationale,actorRef,Instant.now());
         if(!relationships.appendResolution(tenant,resolution))
             throw new HistoricalSourceConflictException("Contradiction resolution sequence changed; reload and retry");
         List<ClaimContradictionResolution> persisted=relationships.listResolutions(tenant,relationId,200);
