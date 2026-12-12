@@ -56,9 +56,9 @@ public final class JdbcHistoricalClaimRelationshipRepository implements Historic
 
     @Override public List<ClaimContradictionResolution> listResolutions(UUID tenant,UUID relationId,int limit) {
         checkLimit(limit);
-        return read(tenant,c->{try(PreparedStatement p=c.prepareStatement("select relation_id,sequence,decision,rationale,actor_ref,recorded_at from historical_claim_contradiction_resolution where tenant_id=? and relation_id=? order by sequence limit ?")) {
+        return read(tenant,c->{try(PreparedStatement p=c.prepareStatement("select relation_id,sequence,decision,rationale,actor_ref,recorded_at from historical_claim_contradiction_resolution where tenant_id=? and relation_id=? order by sequence desc limit ?")) {
             p.setObject(1,tenant);p.setObject(2,relationId);p.setInt(3,limit);
-            try(ResultSet rs=p.executeQuery()){List<ClaimContradictionResolution> out=new ArrayList<>();while(rs.next())out.add(new ClaimContradictionResolution(rs.getObject(1,UUID.class),rs.getLong(2),ClaimContradictionDecision.valueOf(rs.getString(3)),rs.getString(4),rs.getString(5),rs.getTimestamp(6).toInstant()));return List.copyOf(out);}
+            try(ResultSet rs=p.executeQuery()){List<ClaimContradictionResolution> out=new ArrayList<>();while(rs.next())out.add(new ClaimContradictionResolution(rs.getObject(1,UUID.class),rs.getLong(2),ClaimContradictionDecision.valueOf(rs.getString(3)),rs.getString(4),rs.getString(5),rs.getTimestamp(6).toInstant()));Collections.reverse(out);return List.copyOf(out);}
         }});
     }
 
