@@ -10,7 +10,9 @@
 - Preserve valid time, record time, and publication time as distinct dimensions.
 - Never infer exact dates or confidence windows from approximate or partial historical expressions.
 - Bind evidence and structured assertions to exact immutable revisions.
-- Treat revisions, evidence, editorial decisions, and structured assertions as append-only.
+- Treat revisions, evidence, editorial decisions, structured assertions, claim relationships, and contradiction resolutions as append-only.
+- Claim relationships reference exact immutable revisions; never duplicate lifecycle supersession with a second relationship type.
+- Contradiction resolution preserves both claims and records an attributed editorial disposition; never infer truth or erase competing evidence.
 - Enforce tenant isolation in PostgreSQL with forced RLS and tenant-scoped foreign keys.
 - Fence concurrent writes using expected revisions and database row locks.
 

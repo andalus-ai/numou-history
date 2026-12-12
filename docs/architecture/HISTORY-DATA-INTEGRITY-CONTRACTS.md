@@ -27,6 +27,14 @@ A historical claim is not the same thing as an event or entity.
 
 A claim without evidence may be recorded as an explicitly unsubstantiated editorial assertion, but must never be represented as source-verified.
 
+### Claim-to-claim relationships and contradiction handling
+
+- Relationship edges bind exact claim revisions, not mutable claim heads. Older revisions remain linkable after later revisions exist.
+- Relationship kinds are directional: SUPPORTS, CONTRADICTS, QUALIFIES, and DERIVES_FROM. Claim lifecycle SUPERSEDED remains the sole supersession mechanism; do not duplicate it as another edge type.
+- CONTRADICTS is symmetric for duplicate detection, while its stored orientation remains stable for actor-facing decisions.
+- A contradiction is not a verdict. Editorial decisions are append-only and can accept either side, preserve both as plausible, remain unresolved, or withdraw only the relationship. They never rewrite, delete, or auto-reject either claim.
+- Every relationship endpoint must reference an exact same-tenant immutable claim revision. Resolution history is sequence-ordered under a row lock and database-generated record time.
+
 ## 3. Immutability and correction
 
 Treat source revisions, evidence locators, published review decisions, and historical relationship revisions as immutable facts.
