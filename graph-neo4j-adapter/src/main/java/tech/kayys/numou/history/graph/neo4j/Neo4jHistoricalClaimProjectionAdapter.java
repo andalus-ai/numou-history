@@ -98,6 +98,7 @@ public final class Neo4jHistoricalClaimProjectionAdapter implements GenerationTa
             ON CREATE SET c.subjectKind=$subjectKind,c.subjectId=$subjectId
             MERGE (v:HistoricalClaimRevision {scopeKey:$scope,claimId:$claim,revision:$revision})
             ON CREATE SET v.payloadHash=$hash
+            SET v.payloadHash=coalesce(v.payloadHash,$hash)
             WITH c,v WHERE v.payloadHash=$hash
             SET v.statement=$statement,v.status=$status,v.changeReason=$reason,v.actorRef=$actor,
                 v.recordedAt=$recordedAt,v.supersededByClaimId=$replacement
@@ -138,6 +139,7 @@ public final class Neo4jHistoricalClaimProjectionAdapter implements GenerationTa
             MERGE (t:HistoricalClaimRevision {scopeKey:$scope,claimId:$to,revision:$toRevision})
             MERGE (r:HistoricalClaimRelation {scopeKey:$scope,relationId:$relation})
             ON CREATE SET r.payloadHash=$hash
+            SET r.payloadHash=coalesce(r.payloadHash,$hash)
             WITH f,t,r WHERE r.payloadHash=$hash
             SET r.relationType=$type,r.rationale=$rationale,r.actorRef=$actor,r.recordedAt=$recordedAt,
                 r.fromClaimId=$from,r.fromRevision=$fromRevision,r.toClaimId=$to,r.toRevision=$toRevision
