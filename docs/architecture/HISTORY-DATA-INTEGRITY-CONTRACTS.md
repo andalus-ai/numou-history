@@ -17,6 +17,9 @@ Do not derive one dimension from another. Preserve unknown, approximate, open-en
 A historical claim is not the same thing as an event or entity.
 
 - Claims are attributable assertions about a subject and predicate, optionally qualified by object, scope, and valid-time interval.
+- A structured assertion is attached to exactly one immutable claim revision. Its subject must match the claim's immutable subject; its predicate is a stable code; its object is explicitly typed as an entity reference or literal.
+- Valid-time endpoints reuse `chronology` date values and preserve calendar identity, precision, approximation, and source expression. Missing valid time remains missing; record time must not be substituted for it.
+- A later claim revision may carry a new assertion. Prior revision assertions remain queryable and immutable; stale revisions cannot receive new assertions.
 - Evidence links identify the exact source revision and locator supporting or contradicting a claim.
 - A locator must be stable within its source revision (page, folio, paragraph, timestamp, archival identifier, or another typed locator).
 - Source assessments must retain their methodology, assessor, assessment time, and revision; a score without methodology is not portable evidence.

@@ -94,6 +94,8 @@ class HistoricalClaimLifecycleServiceTest {
             return revisions.getOrDefault(id.value(), List.of()).stream()
                     .sorted(Comparator.comparingLong(HistoricalClaimRevision::revision)).limit(limit).toList();
         }
+        public boolean appendClaimAssertion(UUID tenant, HistoricalClaimAssertion assertion) { return false; }
+        public Optional<HistoricalClaimAssertion> findClaimAssertion(UUID tenant, HistoricalClaimId claimId, long claimRevision) { return Optional.empty(); }
         public boolean hasAcceptedSupportingEvidence(UUID tenant, HistoricalClaimId claimId, long claimRevision) { return acceptedSupportingEvidence; }
         public boolean appendClaimRevision(UUID tenant, HistoricalClaimRevision revision, long expected) {
             var current = findLatestClaimRevision(tenant, revision.claimId());

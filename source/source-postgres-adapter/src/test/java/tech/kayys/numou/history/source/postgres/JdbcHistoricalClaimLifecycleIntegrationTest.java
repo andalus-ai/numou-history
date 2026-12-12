@@ -27,6 +27,7 @@ class JdbcHistoricalClaimLifecycleIntegrationTest {
             s.execute("GRANT USAGE ON SCHEMA public TO history_claim_app");
             s.execute("GRANT SELECT, INSERT ON historical_claim TO history_claim_app");
             s.execute("GRANT SELECT, INSERT ON historical_claim_revision TO history_claim_app");
+            s.execute("GRANT SELECT, INSERT ON historical_claim_assertion TO history_claim_app");
             s.execute("GRANT SELECT, INSERT, UPDATE ON historical_claim_lifecycle_head TO history_claim_app");
         }
         var dataSource = new PGSimpleDataSource();
@@ -68,6 +69,51 @@ class JdbcHistoricalClaimLifecycleIntegrationTest {
             try (var c = java.sql.DriverManager.getConnection(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
                  var p = c.prepareStatement("UPDATE historical_claim_revision SET statement=? WHERE tenant_id=? AND claim_id=? AND revision=1")) {
                 p.setString(1, "rewritten"); p.setObject(2, tenant); p.setObject(3, claim.id().value()); p.executeUpdate();
+            }
+        });
+    }
+
+    @Test void structuredAssertionsAreRevisionBoundTenantScopedAndAppendOnly() {
+        UUID tenant = UUID.randomUUID(), otherTenant = UUID.randomUUID();
+        Instant now = Instant.parse("2026-12-09T00:00:00Z");
+        var claim = HistoricalClaim.create(HistoricalClaimId.generate(), "PERSON", "person-structured",
+                "The person held the office during the early thirteenth century.", now);
+        assertTrue(repository.createClaim(tenant, claim));
+
+        var assertion = new HistoricalClaimAssertion(claim.id(), 1, "PERSON", "person-structured",
+                "HELD_OFFICE", HistoricalClaimObjectKind.ENTITY_REFERENCE, "office:governor", null,
+                new tech.kayys.numou.history.chronology.domain.HistoricalDateRange(
+                        tech.kayys.numou.history.chronology.domain.HistoricalDate.year(1200,
+                                tech.kayys.numou.history.chronology.domain.GregorianCalendarDateConverter.ID),
+                        tech.kayys.numou.history.chronology.domain.HistoricalDate.year(1210,
+                                tech.kayys.numou.history.chronology.domain.GregorianCalendarDateConverter.ID)));
+
+        assertTrue(repository.appendClaimAssertion(tenant, assertion));
+        assertFalse(repository.appendClaimAssertion(tenant, assertion));
+        assertEquals(assertion, repository.findClaimAssertion(tenant, claim.id(), 1).orElseThrow());
+        assertTrue(repository.findClaimAssertion(otherTenant, claim.id(), 1).isEmpty());
+
+        var mismatchedSubject = new HistoricalClaimAssertion(claim.id(), 1, "PERSON", "another-person",
+                "HELD_OFFICE", HistoricalClaimObjectKind.ENTITY_REFERENCE, "office:governor", null, null);
+        assertThrows(IllegalArgumentException.class,
+                () -> repository.appendClaimAssertion(tenant, mismatchedSubject));
+
+        var current = repository.findLatestClaimRevision(tenant, claim.id()).orElseThrow();
+        var revised = current.next("The person held the office from 1200 to 1210.", HistoricalClaimStatus.DRAFT,
+                "Clarified structured validity", "actor:author", now.plusSeconds(1), null);
+        assertTrue(repository.appendClaimRevision(tenant, revised, 1));
+        assertFalse(repository.appendClaimAssertion(tenant, assertion));
+
+        var revisedAssertion = new HistoricalClaimAssertion(claim.id(), 2, "PERSON", "person-structured",
+                "HELD_OFFICE", HistoricalClaimObjectKind.ENTITY_REFERENCE, "office:governor", null,
+                assertion.validDuring());
+        assertTrue(repository.appendClaimAssertion(tenant, revisedAssertion));
+        assertEquals(revisedAssertion, repository.findClaimAssertion(tenant, claim.id(), 2).orElseThrow());
+
+        assertThrows(java.sql.SQLException.class, () -> {
+            try (var c = java.sql.DriverManager.getConnection(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
+                 var p = c.prepareStatement("UPDATE historical_claim_assertion SET predicate_code=? WHERE tenant_id=? AND claim_id=? AND claim_revision=1")) {
+                p.setString(1, "CONTROLLED"); p.setObject(2, tenant); p.setObject(3, claim.id().value()); p.executeUpdate();
             }
         });
     }

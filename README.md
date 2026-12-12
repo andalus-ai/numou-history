@@ -9,13 +9,15 @@ Historical knowledge foundation for chronology, events, people, collectives, pla
 - graph-application: trusted-tenant relationship use cases, lease-aware projection dispatcher/worker, authorized rebuild/reconciliation operations, and vendor-neutral observability contracts.
 - graph-postgres-adapter: authoritative append-only PostgreSQL relationship revisions, RLS isolation, transactional projection event capture, fenced outbox delivery, read-only operational health snapshots, append-only repair audit persistence, and version-fenced rebuild lifecycle persistence.
 - graph-neo4j-adapter: optional, disposable Neo4j projection for graph traversal; never the system of record.
-- source: tenant-scoped historical source catalog, immutable source revisions, claim registry, precise evidence locators pinned to exact immutable source revisions, contradictory/supporting evidence links, qualitative methodology-bound source assessments, append-only editorial review decisions for source assessments and claim evidence, claim-revision-bound evidence reviews, acceptance gating on currently accepted supporting evidence, bibliographic editions, contributor attributions, archival holdings, institution-scoped catalog identifiers, directed source-to-source citation/provenance relationships, and bounded authorization-aware citation graph discovery.
+- source: tenant-scoped historical source catalog, immutable source revisions, claim registry, typed predicate/object assertions bound to immutable claim revisions with chronology-native valid-time ranges, precise evidence locators pinned to exact immutable source revisions, contradictory/supporting evidence links, qualitative methodology-bound source assessments, append-only editorial review decisions for source assessments and claim evidence, claim-revision-bound evidence reviews, acceptance gating on currently accepted supporting evidence, bibliographic editions, contributor attributions, archival holdings, institution-scoped catalog identifiers, directed source-to-source citation/provenance relationships, and bounded authorization-aware citation graph discovery.
 
 - source/source-domain: framework-neutral source, claim, and evidence models with immutable revisions and precise evidence locators.
 - source/source-spi: tenant-aware source/provenance persistence contract.
 - source/source-application: trusted-tenant, authorization-aware source catalog, claim/evidence use cases, and bounded breadth-first citation graph read projections.
 - source/source-postgres-adapter: authoritative PostgreSQL persistence with forced RLS and append-only revision/evidence records.
 - Claim lifecycle: immutable editorial revisions, explicit DRAFT/IN_REVIEW/ACCEPTED/REJECTED/SUPERSEDED transitions, optimistic revision fencing, actor/reason attribution, and cycle-safe supersession links. Existing claims are backfilled into the lifecycle history by migration V7. Migration V8 aligns durable ingestion persistence with the current idempotency-key and extraction-attempt domain while retaining legacy dispatch metadata. Migration V9 pins each evidence record to a specific immutable source revision with a same-tenant composite foreign key; legacy evidence is anchored to the source revision current at migration time. Migration V10 adds append-only editorial reviews bound to an exact claim revision. Migration V11 assigns database-generated review sequence numbers so review history and the effective decision are ordered by append order rather than application timestamps; review writes lock and fence against concurrent claim revision changes. Migration V10 adds immutable claim-evidence editorial reviews bound to the exact claim revision and evidence/claim pair; accepting a claim requires at least one currently accepted SUPPORTS item for that claim revision.
+
+M12 structured claims: each claim revision may carry one immutable typed assertion with a stable predicate, typed entity-reference/literal object, and optional valid-time range using chronology-native calendar and precision values. Narrative statements remain intact; revisions retain independent assertion history.
 
 M5 architecture and explicit deferrals: [HISTORY-M5-SOURCES-PROVENANCE.md](../docs/architecture/HISTORY-M5-SOURCES-PROVENANCE.md).
 
@@ -28,6 +30,7 @@ PostgreSQL is authoritative. Neo4j is optional and rebuildable from the durable 
 ```bash
 mvn -B -ntp -f geo/pom.xml install
 mvn -B -ntp -f pom.xml verify
+mvn -B -ntp -f chronology/pom.xml install
 mvn -B -ntp -f source/pom.xml verify
 ```
 
