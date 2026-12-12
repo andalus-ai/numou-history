@@ -281,6 +281,64 @@ public final class JdbcHistoricalSourceRepository implements HistoricalSourceRep
    try(ResultSet rs=p.executeQuery()){List<SourceRelationship> out=new ArrayList<>();while(rs.next())out.add(new SourceRelationship(rs.getObject(1,UUID.class),new HistoricalSourceId(rs.getObject(2,UUID.class)),new HistoricalSourceId(rs.getObject(3,UUID.class)),SourceRelationshipType.valueOf(rs.getString(4)),rs.getString(5)==null?null:EvidenceLocatorType.valueOf(rs.getString(5)),rs.getString(6),rs.getString(7),rs.getTimestamp(8).toInstant()));return List.copyOf(out);}
   }});
  }
+ @Override public boolean appendClaimAssertion(UUID tenant, HistoricalClaimAssertion assertion) {
+  Objects.requireNonNull(tenant); Objects.requireNonNull(assertion);
+  return write(tenant,c->{
+   try(PreparedStatement lock=c.prepareStatement("select current_revision from historical_claim_lifecycle_head where tenant_id=? and claim_id=? for update")){
+    lock.setObject(1,tenant); lock.setObject(2,assertion.claimId().value());
+    try(ResultSet rs=lock.executeQuery()){
+     if(!rs.next()||rs.getLong(1)!=assertion.claimRevision())return false;
+    }
+   }
+   try(PreparedStatement subject=c.prepareStatement("select subject_kind,subject_id from historical_claim where tenant_id=? and claim_id=?")){
+    subject.setObject(1,tenant); subject.setObject(2,assertion.claimId().value());
+    try(ResultSet rs=subject.executeQuery()){
+     if(!rs.next())return false;
+     if(!rs.getString(1).equals(assertion.subjectKind())||!rs.getString(2).equals(assertion.subjectId()))
+      throw new IllegalArgumentException("Assertion subject must match the immutable claim subject");
+    }
+   }
+   try(PreparedStatement p=c.prepareStatement("insert into historical_claim_assertion(tenant_id,assertion_id,claim_id,claim_revision,subject_kind,subject_id,predicate_code,object_kind,object_reference,object_value,valid_from_year,valid_from_month,valid_from_day,valid_from_precision,valid_from_calendar,valid_from_approximate,valid_from_expression,valid_through_year,valid_through_month,valid_through_day,valid_through_precision,valid_through_calendar,valid_through_approximate,valid_through_expression,created_at) values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")){
+    int i=1;
+    p.setObject(i++,tenant);p.setObject(i++,UUID.randomUUID());p.setObject(i++,assertion.claimId().value());p.setLong(i++,assertion.claimRevision());
+    p.setString(i++,assertion.subjectKind());p.setString(i++,assertion.subjectId());p.setString(i++,assertion.predicateCode());
+    p.setString(i++,assertion.objectKind().name());p.setString(i++,assertion.objectReference());p.setString(i++,assertion.objectValue());
+    i=bindDate(p,i,assertion.validDuring()==null?null:assertion.validDuring().from());
+    i=bindDate(p,i,assertion.validDuring()==null?null:assertion.validDuring().through());
+    p.setTimestamp(i,Timestamp.from(Instant.now()));p.executeUpdate();return true;
+   }
+  },false);
+ }
+ @Override public Optional<HistoricalClaimAssertion> findClaimAssertion(UUID tenant,HistoricalClaimId claimId,long claimRevision) {
+  Objects.requireNonNull(tenant);Objects.requireNonNull(claimId);
+  if(claimRevision<1)throw new IllegalArgumentException("claimRevision must be positive");
+  return read(tenant,c->{try(PreparedStatement p=c.prepareStatement("select claim_id,claim_revision,subject_kind,subject_id,predicate_code,object_kind,object_reference,object_value,valid_from_year,valid_from_month,valid_from_day,valid_from_precision,valid_from_calendar,valid_from_approximate,valid_from_expression,valid_through_year,valid_through_month,valid_through_day,valid_through_precision,valid_through_calendar,valid_through_approximate,valid_through_expression from historical_claim_assertion where tenant_id=? and claim_id=? and claim_revision=?")){
+   p.setObject(1,tenant);p.setObject(2,claimId.value());p.setLong(3,claimRevision);
+   try(ResultSet rs=p.executeQuery()){
+    if(!rs.next())return Optional.empty();
+    var from=readDate(rs,9);
+    var through=readDate(rs,16);
+    var range=from==null?null:new tech.kayys.numou.history.chronology.domain.HistoricalDateRange(from,through);
+    return Optional.of(new HistoricalClaimAssertion(new HistoricalClaimId(rs.getObject(1,UUID.class)),rs.getLong(2),
+      rs.getString(3),rs.getString(4),rs.getString(5),HistoricalClaimObjectKind.valueOf(rs.getString(6)),
+      rs.getString(7),rs.getString(8),range));
+   }
+  }});
+ }
+ private static int bindDate(PreparedStatement p,int i,tech.kayys.numou.history.chronology.domain.HistoricalDate date)throws SQLException {
+  if(date==null){for(int n=0;n<7;n++)p.setObject(i++,null);return i;}
+  p.setLong(i++,date.astronomicalYear());p.setInt(i++,date.month());p.setInt(i++,date.day());
+  p.setString(i++,date.precision().name());p.setString(i++,date.calendarSystem().value());
+  p.setBoolean(i++,date.approximate());p.setString(i++,date.originalExpression());return i;
+ }
+ private static tech.kayys.numou.history.chronology.domain.HistoricalDate readDate(ResultSet rs,int i)throws SQLException {
+  long year=rs.getLong(i);if(rs.wasNull())return null;
+  int month=rs.getInt(i+1),day=rs.getInt(i+2);
+  return new tech.kayys.numou.history.chronology.domain.HistoricalDate(year,month,day,
+   tech.kayys.numou.history.chronology.domain.DatePrecision.valueOf(rs.getString(i+3)),
+   tech.kayys.numou.history.chronology.domain.CalendarSystemId.of(rs.getString(i+4)),
+   rs.getBoolean(i+5),rs.getString(i+6));
+ }
  private static void checkLimit(int limit){if(limit<1||limit>200)throw new IllegalArgumentException("limit must be between 1 and 200");}
  private static SourceAssessment mapAssessment(ResultSet rs)throws SQLException {
   return new SourceAssessment(rs.getObject(1,UUID.class),new HistoricalSourceId(rs.getObject(2,UUID.class)),SourceAssessmentDimension.valueOf(rs.getString(3)),SourceAssessmentConclusion.valueOf(rs.getString(4)),rs.getString(5),rs.getString(6),rs.getString(7),rs.getString(8),rs.getTimestamp(9).toInstant());
