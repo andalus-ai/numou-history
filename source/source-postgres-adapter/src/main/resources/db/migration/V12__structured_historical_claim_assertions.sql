@@ -1,7 +1,6 @@
 -- M12: typed semantic assertions attached to exact immutable claim revisions.
 CREATE TABLE historical_claim_assertion (
     tenant_id uuid NOT NULL,
-    assertion_id uuid NOT NULL,
     claim_id uuid NOT NULL,
     claim_revision bigint NOT NULL CHECK (claim_revision > 0),
     subject_kind varchar(80) NOT NULL,
@@ -26,7 +25,6 @@ CREATE TABLE historical_claim_assertion (
     valid_through_expression varchar(1000),
     created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
     PRIMARY KEY (tenant_id, claim_id, claim_revision),
-    UNIQUE (tenant_id, assertion_id),
     FOREIGN KEY (tenant_id, claim_id, claim_revision)
         REFERENCES historical_claim_revision(tenant_id, claim_id, revision),
     CHECK (
