@@ -99,7 +99,7 @@ public final class Neo4jHistoricalClaimProjectionAdapter implements GenerationTa
             MERGE (v:HistoricalClaimRevision {scopeKey:$scope,claimId:$claim,revision:$revision})
             ON CREATE SET v.payloadHash=$hash
             SET v.payloadHash=coalesce(v.payloadHash,$hash)
-            WITH c,v WHERE v.payloadHash=$hash
+            WITH c,v WHERE v.payloadHash=$hash AND c.subjectKind=$subjectKind AND c.subjectId=$subjectId
             SET v.statement=$statement,v.status=$status,v.changeReason=$reason,v.actorRef=$actor,
                 v.recordedAt=$recordedAt,v.supersededByClaimId=$replacement
             MERGE (c)-[:HAS_REVISION]->(v)
@@ -114,13 +114,16 @@ public final class Neo4jHistoricalClaimProjectionAdapter implements GenerationTa
     private void projectAssertion(TransactionContext tx,String scope,JsonNode p,ClaimedProjectionEvent e) {
         String claim=text(p,"claim_id");long revision=number(p,"claim_revision");String hash=sha256(e.payload());
         Result r=tx.run("""
+            MERGE (c:HistoricalClaim {scopeKey:$scope,claimId:$claim})
+            ON CREATE SET c.subjectKind=$subjectKind,c.subjectId=$subjectId
             MERGE (v:HistoricalClaimRevision {scopeKey:$scope,claimId:$claim,revision:$revision})
             MERGE (a:HistoricalClaimAssertion {scopeKey:$scope,claimId:$claim,revision:$revision})
             ON CREATE SET a.payloadHash=$hash
-            WITH v,a WHERE a.payloadHash=$hash
+            WITH c,v,a WHERE a.payloadHash=$hash AND c.subjectKind=$subjectKind AND c.subjectId=$subjectId
             SET a.subjectKind=$subjectKind,a.subjectId=$subjectId,a.predicateCode=$predicate,
                 a.objectKind=$objectKind,a.objectReference=$objectReference,a.objectValue=$objectValue,
                 a.validTimeJson=$validTime
+            MERGE (c)-[:HAS_REVISION]->(v)
             MERGE (v)-[:ASSERTS]->(a)
             RETURN count(a) AS applied
             """,Values.parameters("scope",scope,"claim",claim,"revision",revision,"hash",hash,
