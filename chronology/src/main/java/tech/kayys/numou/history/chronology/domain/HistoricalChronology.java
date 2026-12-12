@@ -131,9 +131,7 @@ public final class HistoricalChronology {
     public Optional<UncertainTemporalRelation> compare(
             HistoricalDate date, HistoricalDateUncertainty uncertainty) {
         Objects.requireNonNull(date, "Date is required");
-        Optional<UncertainTemporalRelation> relation =
-                compare(HistoricalDateUncertainty.exact(date), uncertainty);
-        return relation.map(HistoricalChronology::reverse);
+        return compare(HistoricalDateUncertainty.exact(date), uncertainty);
     }
 
     /**
@@ -158,15 +156,6 @@ public final class HistoricalChronology {
         HistoricalDate latest = target.fromAbsoluteDay(interval.lastDay());
         return Optional.of(new HistoricalDateUncertainty(
                 earliest, latest, uncertainty.originalExpression()));
-    }
-
-    private static UncertainTemporalRelation reverse(UncertainTemporalRelation relation) {
-        return switch (relation) {
-            case DEFINITELY_BEFORE -> UncertainTemporalRelation.DEFINITELY_AFTER;
-            case DEFINITELY_AFTER -> UncertainTemporalRelation.DEFINITELY_BEFORE;
-            case SAME_POSSIBLE_INTERVAL -> UncertainTemporalRelation.SAME_POSSIBLE_INTERVAL;
-            case POSSIBLY_OVERLAPS -> UncertainTemporalRelation.POSSIBLY_OVERLAPS;
-        };
     }
 
     private Optional<AbsoluteDayRange> uncertaintyBounds(HistoricalDateUncertainty uncertainty) {
