@@ -64,6 +64,18 @@ class JdbcHistoricalClaimLifecycleIntegrationTest {
         assertEquals(edited.statement(), repository.findClaim(tenant, claim.id()).orElseThrow().statement());
         assertEquals(HistoricalClaimStatus.ACCEPTED,
                 repository.findLatestClaimRevision(tenant, claim.id()).orElseThrow().status());
+        assertEquals(1, repository.findClaimRevisionAsOf(tenant, claim.id(), now).orElseThrow().revision());
+        assertEquals(2, repository.findClaimRevisionAsOf(tenant, claim.id(), now.plusSeconds(1)).orElseThrow().revision());
+        assertEquals(3, repository.findClaimRevisionAsOf(tenant, claim.id(), now.plusSeconds(2)).orElseThrow().revision());
+        assertEquals(4, repository.findClaimRevisionAsOf(tenant, claim.id(), now.plusSeconds(3)).orElseThrow().revision());
+        assertTrue(repository.findClaimRevisionAsOf(otherTenant, claim.id(), now.plusSeconds(3)).isEmpty());
+        assertTrue(repository.findClaimRevisionAsOf(tenant, claim.id(), now.minusSeconds(1)).isEmpty());
+        var backwardsTime = new HistoricalClaimRevision(claim.id(), 5, "Backdated revision",
+                HistoricalClaimStatus.ACCEPTED, "Invalid record-time regression", "actor:admin",
+                now.plusSeconds(2), null);
+        assertThrows(IllegalStateException.class,
+                () -> repository.appendClaimRevision(tenant, backwardsTime, 4));
+        assertEquals(4, repository.findLatestClaimRevision(tenant, claim.id()).orElseThrow().revision());
 
         assertThrows(java.sql.SQLException.class, () -> {
             try (var c = java.sql.DriverManager.getConnection(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());

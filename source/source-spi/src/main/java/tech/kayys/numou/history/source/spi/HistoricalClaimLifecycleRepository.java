@@ -10,6 +10,8 @@ import java.util.UUID;
 /** Append-only claim lifecycle persistence. Implementations must enforce tenant isolation and revision fencing. */
 public interface HistoricalClaimLifecycleRepository {
     Optional<HistoricalClaimRevision> findLatestClaimRevision(UUID tenantId, HistoricalClaimId claimId);
+    /** Returns the latest revision recorded at or before the supplied record-time instant. */
+    Optional<HistoricalClaimRevision> findClaimRevisionAsOf(UUID tenantId, HistoricalClaimId claimId, java.time.Instant recordedAt);
     boolean appendClaimAssertion(UUID tenantId, HistoricalClaimAssertion assertion);
     Optional<HistoricalClaimAssertion> findClaimAssertion(UUID tenantId, HistoricalClaimId claimId, long claimRevision);
     List<HistoricalClaimRevision> listClaimRevisions(UUID tenantId, HistoricalClaimId claimId, int limit);
