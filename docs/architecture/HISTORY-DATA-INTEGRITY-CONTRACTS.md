@@ -10,7 +10,7 @@ Every assertion that can change over time must keep these dimensions distinct:
 - **Record time**: when the platform accepted the assertion or revision.
 - **Publication time**: when a public-facing projection made the assertion visible.
 
-Do not derive one dimension from another. Preserve unknown, approximate, open-ended, and partially specified dates without silently coercing them to exact instants. Calendar identity and BCE/CE semantics must survive serialization and projection.
+Do not derive one dimension from another. Preserve unknown, approximate, open-ended, and partially specified dates without silently coercing them to exact instants. Calendar identity and BCE/CE semantics must survive serialization and projection. Quantified uncertainty requires explicit inclusive earliest/latest bounds; an unquantified approximation must never be expanded into a guessed interval. Cross-calendar uncertainty conversion must normalize the entire inclusive interval on the shared absolute-day axis and expose converted endpoints at day precision, while same-calendar conversion preserves source precision.
 
 ## 2. Assertions, claims, and evidence
 
