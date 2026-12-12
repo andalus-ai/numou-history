@@ -1,7 +1,7 @@
 -- M15: atomically capture claim graph projection events with authoritative source writes.
 -- PostgreSQL remains authoritative; the outbox is a durable, tenant-scoped delivery log.
 CREATE TABLE historical_claim_projection_outbox (
-    event_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    projection_sequence bigint GENERATED ALWAYS AS IDENTITY UNIQUE,\n    event_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     event_key varchar(200) NOT NULL UNIQUE,
     event_type varchar(96) NOT NULL,
     schema_version smallint NOT NULL DEFAULT 1 CHECK (schema_version >= 1),
