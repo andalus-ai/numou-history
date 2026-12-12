@@ -16,10 +16,24 @@ import java.util.UUID;
 
 /** PostgreSQL-backed, scope-isolated rebuild checkpoints and keyset replay pages. */
 public final class JdbcHistoricalProjectionRebuildStore implements HistoricalProjectionRebuildStore {
+    public enum OutboxSource {
+        RELATIONSHIPS("historical_relationship_projection_outbox", "RELATIONSHIP"),
+        CLAIMS("historical_claim_projection_outbox", "CLAIM");
+        private final String table;
+        private final String kind;
+        OutboxSource(String table, String kind) { this.table=table; this.kind=kind; }
+    }
+
     private final DataSource source;
+    private final OutboxSource outboxSource;
 
     public JdbcHistoricalProjectionRebuildStore(DataSource source) {
+        this(source, OutboxSource.RELATIONSHIPS);
+    }
+
+    public JdbcHistoricalProjectionRebuildStore(DataSource source, OutboxSource outboxSource) {
         this.source = Objects.requireNonNull(source, "source");
+        this.outboxSource = Objects.requireNonNull(outboxSource, "outboxSource");
     }
 
     @Override
