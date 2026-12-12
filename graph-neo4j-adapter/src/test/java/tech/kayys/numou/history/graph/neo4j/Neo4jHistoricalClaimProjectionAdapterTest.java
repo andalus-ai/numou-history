@@ -64,7 +64,7 @@ class Neo4jHistoricalClaimProjectionAdapterTest {
         var generations=new Neo4jHistoricalProjectionGenerationStore(driver,"neo4j");
         generations.create(tenant,generation,Instant.parse("2026-12-12T00:00:00Z"));
         var event=event("history.claim.revision-appended",claim,1,tenant,
-            "{\"tenantId\":\""+tenantA+"\",\"claimId\":\""+claim+"\",\"revision\":1,\"subjectKind\":\"PERSON\",\"subjectId\":\"person-stage\",\"statement\":\"Staged claim\",\"status\":\"DRAFT\",\"changeReason\":\"created\",\"actorRef\":\"editor\",\"recordedAt\":\"2026-12-12T00:00:00Z\",\"supersededByClaimId\":null}");
+            "{\"tenantId\":\""+tenant+"\",\"claimId\":\""+claim+"\",\"revision\":1,\"subjectKind\":\"PERSON\",\"subjectId\":\"person-stage\",\"statement\":\"Staged claim\",\"status\":\"DRAFT\",\"changeReason\":\"created\",\"actorRef\":\"editor\",\"recordedAt\":\"2026-12-12T00:00:00Z\",\"supersededByClaimId\":null}");
         adapter.projectIntoGeneration(event,generation);
         try(Session s=driver.session()) {
             assertEquals(1,s.run("MATCH (v:HistoricalClaimRevision {scopeKey:$scope,claimId:$id}) RETURN count(v) AS n",
