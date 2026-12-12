@@ -62,6 +62,27 @@ class HistoricalClaimLifecycleServiceTest {
                 () -> service.supersede(replacementId, 1, replacementId, "Self link", "actor:editor"));
     }
 
+    @Test void asOfReadReturnsTheLastRevisionRecordedAtOrBeforeTheInstant() {
+        UUID tenant = UUID.randomUUID();
+        var claimId = HistoricalClaimId.generate();
+        var t1 = Instant.parse("1200-01-01T00:00:00Z");
+        var t2 = Instant.parse("1201-01-01T00:00:00Z");
+        var t3 = Instant.parse("1202-01-01T00:00:00Z");
+        var initial = new HistoricalClaimRevision(claimId, 1, "Initial account",
+                HistoricalClaimStatus.DRAFT, "Created", "actor:one", t1, null);
+        var repository = new InMemoryRepository(initial);
+        repository.add(new HistoricalClaimRevision(claimId, 2, "Revised account",
+                HistoricalClaimStatus.IN_REVIEW, "New evidence", "actor:two", t2, null));
+        var service = new HistoricalClaimLifecycleService(repository, () -> tenant, new AllowAll(),
+                Clock.fixed(t3, ZoneOffset.UTC));
+
+        assertTrue(service.findAsOf(claimId, t1.minusNanos(1)).isEmpty());
+        assertEquals(1, service.findAsOf(claimId, t1).orElseThrow().revision());
+        assertEquals(1, service.findAsOf(claimId, t2.minusNanos(1)).orElseThrow().revision());
+        assertEquals(2, service.findAsOf(claimId, t2).orElseThrow().revision());
+        assertEquals(2, service.findAsOf(claimId, t3).orElseThrow().revision());
+    }
+
     @Test void historyRequiresTrustedTenantAndBoundedLimit() {
         var claimId = HistoricalClaimId.generate();
         var now = Instant.parse("2026-12-09T00:00:00Z");
@@ -85,6 +106,12 @@ class HistoricalClaimLifecycleServiceTest {
         InMemoryRepository(HistoricalClaimRevision initial) { add(initial); }
         void add(HistoricalClaimRevision revision) {
             revisions.computeIfAbsent(revision.claimId().value(), ignored -> new ArrayList<>()).add(revision);
+        }
+        public Optional<HistoricalClaimRevision> findClaimRevisionAsOf(UUID tenant, HistoricalClaimId id, Instant recordedAt) {
+            return revisions.getOrDefault(id.value(), List.of()).stream()
+                    .filter(revision -> !revision.recordedAt().isAfter(recordedAt))
+                    .max(Comparator.comparing(HistoricalClaimRevision::recordedAt)
+                            .thenComparingLong(HistoricalClaimRevision::revision));
         }
         public Optional<HistoricalClaimRevision> findLatestClaimRevision(UUID tenant, HistoricalClaimId id) {
             return revisions.getOrDefault(id.value(), List.of()).stream()
