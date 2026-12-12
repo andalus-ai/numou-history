@@ -20,8 +20,10 @@ CREATE TABLE historical_claim_relation (
 CREATE UNIQUE INDEX historical_claim_relation_unique_edge_idx
     ON historical_claim_relation(tenant_id, from_claim_id, from_revision, to_claim_id, to_revision, relation_type);
 CREATE UNIQUE INDEX historical_claim_relation_contradiction_pair_idx
-    ON historical_claim_relation(tenant_id, LEAST(from_claim_id, to_claim_id), GREATEST(from_claim_id, to_claim_id),
-        LEAST(from_revision, to_revision), GREATEST(from_revision, to_revision))
+    ON historical_claim_relation(tenant_id, LEAST(from_claim_id, to_claim_id),
+        CASE WHEN from_claim_id < to_claim_id THEN from_revision ELSE to_revision END,
+        GREATEST(from_claim_id, to_claim_id),
+        CASE WHEN from_claim_id < to_claim_id THEN to_revision ELSE from_revision END)
     WHERE relation_type = 'CONTRADICTS';
 CREATE INDEX historical_claim_relation_incoming_idx
     ON historical_claim_relation(tenant_id, to_claim_id, to_revision, recorded_at);
