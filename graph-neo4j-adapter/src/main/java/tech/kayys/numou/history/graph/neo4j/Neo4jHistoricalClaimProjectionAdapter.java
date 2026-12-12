@@ -48,7 +48,10 @@ public final class Neo4jHistoricalClaimProjectionAdapter implements GenerationTa
         }
         if(!id.equals(event.aggregateId().toString())||revision!=event.aggregateRevision())
             throw new IllegalArgumentException("Claim projection envelope does not match payload identity/revision");
-        String baseScope=event.tenantId()==null?"public":event.tenantId().toString();
+        String payloadTenant = type.equals(CLAIM_REVISION) ? text(p,"tenantId") : text(p,"tenant_id");
+        if(event.tenantId()==null || !event.tenantId().toString().equals(payloadTenant))
+            throw new IllegalArgumentException("Claim projection payload tenant does not match its envelope");
+        String baseScope=event.tenantId().toString();
         List<String> scopes=new ArrayList<>();
         try(Session session=driver.session(SessionConfig.forDatabase(database))) {
             session.executeWrite(tx->{
