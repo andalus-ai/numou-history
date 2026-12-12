@@ -298,9 +298,9 @@ public final class JdbcHistoricalSourceRepository implements HistoricalSourceRep
       throw new IllegalArgumentException("Assertion subject must match the immutable claim subject");
     }
    }
-   try(PreparedStatement p=c.prepareStatement("insert into historical_claim_assertion(tenant_id,assertion_id,claim_id,claim_revision,subject_kind,subject_id,predicate_code,object_kind,object_reference,object_value,valid_from_year,valid_from_month,valid_from_day,valid_from_precision,valid_from_calendar,valid_from_approximate,valid_from_expression,valid_through_year,valid_through_month,valid_through_day,valid_through_precision,valid_through_calendar,valid_through_approximate,valid_through_expression) values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")){
+   try(PreparedStatement p=c.prepareStatement("insert into historical_claim_assertion(tenant_id,claim_id,claim_revision,subject_kind,subject_id,predicate_code,object_kind,object_reference,object_value,valid_from_year,valid_from_month,valid_from_day,valid_from_precision,valid_from_calendar,valid_from_approximate,valid_from_expression,valid_through_year,valid_through_month,valid_through_day,valid_through_precision,valid_through_calendar,valid_through_approximate,valid_through_expression) values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")){
     int i=1;
-    p.setObject(i++,tenant);p.setObject(i++,UUID.randomUUID());p.setObject(i++,assertion.claimId().value());p.setLong(i++,assertion.claimRevision());
+    p.setObject(i++,tenant);p.setObject(i++,assertion.claimId().value());p.setLong(i++,assertion.claimRevision());
     p.setString(i++,assertion.subjectKind());p.setString(i++,assertion.subjectId());p.setString(i++,assertion.predicateCode());
     p.setString(i++,assertion.objectKind().name());p.setString(i++,assertion.objectReference());p.setString(i++,assertion.objectValue());
     i=bindDate(p,i,assertion.validDuring()==null?null:assertion.validDuring().from());
