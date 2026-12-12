@@ -25,7 +25,7 @@ class Neo4jHistoricalClaimProjectionAdapterTest {
     @Test void projectsClaimRevisionAssertionRelationAndContradictionDecision() {
         UUID tenant=UUID.randomUUID(),claimA=UUID.randomUUID(),claimB=UUID.randomUUID(),relation=UUID.randomUUID();
         adapter.project(event("history.claim.revision-appended",claimA,1,tenant,
-            "{\"claimId\":\""+claimA+"\",\"revision\":1,\"subjectKind\":\"PERSON\",\"subjectId\":\"person-a\",\"statement\":\"Account A\",\"status\":\"DRAFT\",\"changeReason\":\"created\",\"actorRef\":\"editor\",\"recordedAt\":\"2026-12-12T00:00:00Z\",\"supersededByClaimId\":null}"));
+            "{\"tenantId\":\""+tenant+"\",\"claimId\":\""+claimA+"\",\"revision\":1,\"subjectKind\":\"PERSON\",\"subjectId\":\"person-a\",\"statement\":\"Account A\",\"status\":\"DRAFT\",\"changeReason\":\"created\",\"actorRef\":\"editor\",\"recordedAt\":\"2026-12-12T00:00:00Z\",\"supersededByClaimId\":null}"));
         adapter.project(event("history.claim.revision-appended",claimB,2,tenant,
             "{\"claimId\":\""+claimB+"\",\"revision\":2,\"subjectKind\":\"PERSON\",\"subjectId\":\"person-b\",\"statement\":\"Account B\",\"status\":\"DRAFT\",\"changeReason\":\"created\",\"actorRef\":\"editor\",\"recordedAt\":\"2026-12-12T00:00:00Z\",\"supersededByClaimId\":null}"));
         adapter.project(event("history.claim.assertion-appended",claimA,1,tenant,
@@ -48,14 +48,14 @@ class Neo4jHistoricalClaimProjectionAdapterTest {
     @Test void projectionIsTenantScopedAndRejectsConflictingImmutablePayload() {
         UUID claim=UUID.randomUUID(),tenantA=UUID.randomUUID(),tenantB=UUID.randomUUID();
         var first=event("history.claim.revision-appended",claim,1,tenantA,
-            "{\"claimId\":\""+claim+"\",\"revision\":1,\"subjectKind\":\"PERSON\",\"subjectId\":\"same-id\",\"statement\":\"Original\",\"status\":\"DRAFT\",\"changeReason\":\"created\",\"actorRef\":\"editor\",\"recordedAt\":\"2026-12-12T00:00:00Z\",\"supersededByClaimId\":null}");
+            "{\"tenantId\":\""+tenantA+"\",\"claimId\":\""+claim+"\",\"revision\":1,\"subjectKind\":\"PERSON\",\"subjectId\":\"same-id\",\"statement\":\"Original\",\"status\":\"DRAFT\",\"changeReason\":\"created\",\"actorRef\":\"editor\",\"recordedAt\":\"2026-12-12T00:00:00Z\",\"supersededByClaimId\":null}");
         adapter.project(first);adapter.project(first);
         try(Session s=driver.session()) {
             assertEquals(1,s.run("MATCH (v:HistoricalClaimRevision {scopeKey:$scope,claimId:$id}) RETURN count(v) AS n",Values.parameters("scope",tenantA.toString(),"id",claim.toString())).single().get("n").asLong());
             assertEquals(0,s.run("MATCH (v:HistoricalClaimRevision {scopeKey:$scope,claimId:$id}) RETURN count(v) AS n",Values.parameters("scope",tenantB.toString(),"id",claim.toString())).single().get("n").asLong());
         }
         var conflicting=event("history.claim.revision-appended",claim,1,tenantA,
-            "{\"claimId\":\""+claim+"\",\"revision\":1,\"subjectKind\":\"PERSON\",\"subjectId\":\"same-id\",\"statement\":\"Tampered\",\"status\":\"DRAFT\",\"changeReason\":\"created\",\"actorRef\":\"editor\",\"recordedAt\":\"2026-12-12T00:00:00Z\",\"supersededByClaimId\":null}");
+            "{\"tenantId\":\""+tenantA+"\",\"claimId\":\""+claim+"\",\"revision\":1,\"subjectKind\":\"PERSON\",\"subjectId\":\"same-id\",\"statement\":\"Tampered\",\"status\":\"DRAFT\",\"changeReason\":\"created\",\"actorRef\":\"editor\",\"recordedAt\":\"2026-12-12T00:00:00Z\",\"supersededByClaimId\":null}");
         assertThrows(IllegalStateException.class,()->adapter.project(conflicting));
     }
 
@@ -64,7 +64,7 @@ class Neo4jHistoricalClaimProjectionAdapterTest {
         var generations=new Neo4jHistoricalProjectionGenerationStore(driver,"neo4j");
         generations.create(tenant,generation,Instant.parse("2026-12-12T00:00:00Z"));
         var event=event("history.claim.revision-appended",claim,1,tenant,
-            "{\"claimId\":\""+claim+"\",\"revision\":1,\"subjectKind\":\"PERSON\",\"subjectId\":\"person-stage\",\"statement\":\"Staged claim\",\"status\":\"DRAFT\",\"changeReason\":\"created\",\"actorRef\":\"editor\",\"recordedAt\":\"2026-12-12T00:00:00Z\",\"supersededByClaimId\":null}");
+            "{\"tenantId\":\""+tenantA+"\",\"claimId\":\""+claim+"\",\"revision\":1,\"subjectKind\":\"PERSON\",\"subjectId\":\"person-stage\",\"statement\":\"Staged claim\",\"status\":\"DRAFT\",\"changeReason\":\"created\",\"actorRef\":\"editor\",\"recordedAt\":\"2026-12-12T00:00:00Z\",\"supersededByClaimId\":null}");
         adapter.projectIntoGeneration(event,generation);
         try(Session s=driver.session()) {
             assertEquals(1,s.run("MATCH (v:HistoricalClaimRevision {scopeKey:$scope,claimId:$id}) RETURN count(v) AS n",
