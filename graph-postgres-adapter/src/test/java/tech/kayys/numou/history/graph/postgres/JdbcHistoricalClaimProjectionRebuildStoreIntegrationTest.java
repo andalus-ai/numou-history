@@ -45,6 +45,12 @@ class JdbcHistoricalClaimProjectionRebuildStoreIntegrationTest {
         Instant now=Instant.now();
         var run=store.start(tenant,runId,now);
         assertEquals(3,run.highWaterSequence());
+        assertThrows(SQLException.class,()->{
+            try(Connection c=source.getConnection();PreparedStatement p=c.prepareStatement(
+                    "UPDATE historical_relationship_projection_rebuild_run SET source_kind='RELATIONSHIP' WHERE run_id=?")) {
+                p.setObject(1,runId);p.executeUpdate();
+            }
+        });
         var page=store.nextPage(tenant,runId,2);
         assertEquals(2,page.size());
         assertEquals("claim:1",page.get(0).eventKey());
