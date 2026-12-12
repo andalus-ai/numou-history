@@ -7,7 +7,7 @@
 - Keep domain modules framework-neutral. Put runtime adapters and orchestration in application/adapter modules.
 
 ## Historical integrity
-- Preserve valid time, record time, and publication time as distinct dimensions.
+- Preserve valid time, record time, and publication time as distinct dimensions. Claim as-of reads use record time only; enforce monotonic revision record timestamps so the selected revision is deterministic.
 - Never infer exact dates or confidence windows from approximate or partial historical expressions.
 - Bind evidence and structured assertions to exact immutable revisions.
 - Treat revisions, evidence, editorial decisions, structured assertions, claim relationships, and contradiction resolutions as append-only.
