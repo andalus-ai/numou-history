@@ -135,7 +135,8 @@ public final class JdbcHistoricalProjectionRebuildStore implements HistoricalPro
                  WHERE r.run_id=? AND r.tenant_id IS NOT DISTINCT FROM ? AND r.status='RUNNING'
                  ORDER BY o.projection_sequence
                  LIMIT ?
-                """;
+                """.replace("historical_relationship_projection_outbox", outboxSource.table);
+        sql = sql.replace("r.status='RUNNING'", "r.status='RUNNING' AND r.source_kind='" + outboxSource.kind + "'");
         List<ReplayEvent> events = new ArrayList<>();
         try (Connection c = source.getConnection()) {
             c.setAutoCommit(false);
@@ -190,7 +191,8 @@ public final class JdbcHistoricalProjectionRebuildStore implements HistoricalPro
                           AND skipped.projection_sequence > historical_relationship_projection_rebuild_run.cursor_sequence
                           AND skipped.projection_sequence < ?
                    )
-                """;
+                """.replace("historical_relationship_projection_outbox", outboxSource.table);
+        sql = sql.replace("AND status='RUNNING'", "AND status='RUNNING' AND source_kind='" + outboxSource.kind + "'");
         try (Connection c = source.getConnection()) {
             c.setAutoCommit(false);
             try {
@@ -244,7 +246,7 @@ public final class JdbcHistoricalProjectionRebuildStore implements HistoricalPro
                            failed_at=CASE WHEN ?='FAILED' THEN ? ELSE failed_at END,
                            failure_detail=CASE WHEN ?='FAILED' THEN ? ELSE '' END
                      WHERE run_id=? AND tenant_id IS NOT DISTINCT FROM ?
-                       AND status=? AND lifecycle_version=?
+                       AND status=? AND lifecycle_version=? AND source_kind=?
                     """;
                 int changed;
                 try (PreparedStatement s = c.prepareStatement(update)) {
@@ -256,7 +258,8 @@ public final class JdbcHistoricalProjectionRebuildStore implements HistoricalPro
                     s.setString(i++, targetStatus.name()); s.setTimestamp(i++, Timestamp.from(now));
                     s.setString(i++, targetStatus.name()); s.setString(i++, safeDetail);
                     s.setObject(i++, runId); s.setObject(i++, tenantId);
-                    s.setString(i++, expectedStatus.name()); s.setLong(i, expectedLifecycleVersion);
+                    s.setString(i++, expectedStatus.name()); s.setLong(i++, expectedLifecycleVersion);
+                    s.setString(i, outboxSource.kind);
                     changed = s.executeUpdate();
                 }
                 if (changed != 1) {
@@ -325,7 +328,8 @@ public final class JdbcHistoricalProjectionRebuildStore implements HistoricalPro
                           AND o.projection_sequence > r.cursor_sequence
                           AND o.projection_sequence <= r.high_water_sequence
                    )
-                """;
+                """.replace("historical_relationship_projection_outbox", outboxSource.table);
+        sql = sql.replace("AND r.status='RUNNING'", "AND r.status='RUNNING' AND r.source_kind='" + outboxSource.kind + "'");
         try (Connection c = source.getConnection()) {
             c.setAutoCommit(false);
             try {
@@ -338,6 +342,7 @@ public final class JdbcHistoricalProjectionRebuildStore implements HistoricalPro
                     s.setObject(4, tenantId);
                     s.setLong(5, expectedCursor);
                     s.setLong(6, expectedLifecycleVersion);
+                    s.setString(7, outboxSource.kind);
                     completed = s.executeUpdate() == 1;
                 }
                 c.commit();
@@ -367,9 +372,8 @@ public final class JdbcHistoricalProjectionRebuildStore implements HistoricalPro
         }
     }
 
-    private static void setTenantScope(Connection c, UUID tenantId) throws SQLException {
-        try (PreparedStatement scope = c.prepareStatement("SELECT set_config('numou.tenant_id', ?, true)")) {
-            scope.setString(1, tenantId == null ? "" : tenantId.toString());
+    private static void setProjectionWorkerScope(Connection c) throws SQLException {
+        try (PreparedStatement scope = c.prepareStatement("SELECT set_config('numou.projection_worker', 'true', true)")) {
             scope.execute();
         }
     }
