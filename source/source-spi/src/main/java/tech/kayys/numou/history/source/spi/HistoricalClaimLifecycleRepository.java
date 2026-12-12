@@ -1,6 +1,7 @@
 package tech.kayys.numou.history.source.spi;
 
 import tech.kayys.numou.history.source.domain.HistoricalClaimId;
+import tech.kayys.numou.history.source.domain.HistoricalClaimAssertion;
 import tech.kayys.numou.history.source.domain.HistoricalClaimRevision;
 import java.util.List;
 import java.util.Optional;
