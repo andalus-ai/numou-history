@@ -116,6 +116,48 @@ public final class HistoricalChronology {
         return Optional.of(UncertainTemporalRelation.POSSIBLY_OVERLAPS);
     }
 
+    /**
+     * Compares an explicitly bounded uncertainty interval with a date whose
+     * own precision defines its inclusive interval. Partial dates remain
+     * intervals; no midpoint or exact day is inferred.
+     */
+    public Optional<UncertainTemporalRelation> compare(
+            HistoricalDateUncertainty uncertainty, HistoricalDate date) {
+        Objects.requireNonNull(date, "Date is required");
+        return compare(uncertainty, HistoricalDateUncertainty.exact(date));
+    }
+
+    /** Reverse-argument convenience preserving the direction of temporal order. */
+    public Optional<UncertainTemporalRelation> compare(
+            HistoricalDate date, HistoricalDateUncertainty uncertainty) {
+        Objects.requireNonNull(date, "Date is required");
+        return compare(HistoricalDateUncertainty.exact(date), uncertainty);
+    }
+
+    /**
+     * Converts the complete inclusive uncertainty interval to another
+     * registered calendar. The result uses exact day endpoints because a
+     * calendar conversion maps absolute days, not partial month/year labels.
+     * Same-calendar conversion preserves the original precision unchanged.
+     */
+    public Optional<HistoricalDateUncertainty> convert(
+            HistoricalDateUncertainty uncertainty, CalendarSystemId targetCalendar) {
+        Objects.requireNonNull(uncertainty, "Uncertainty is required");
+        Objects.requireNonNull(targetCalendar, "Target calendar is required");
+        if (uncertainty.earliestPossible().calendarSystem().equals(targetCalendar)) {
+            return Optional.of(uncertainty);
+        }
+        CalendarDateConverter target = converters.get(targetCalendar);
+        if (target == null) return Optional.empty();
+        Optional<AbsoluteDayRange> bounds = uncertaintyBounds(uncertainty);
+        if (bounds.isEmpty()) return Optional.empty();
+        AbsoluteDayRange interval = bounds.orElseThrow();
+        HistoricalDate earliest = target.fromAbsoluteDay(interval.firstDay());
+        HistoricalDate latest = target.fromAbsoluteDay(interval.lastDay());
+        return Optional.of(new HistoricalDateUncertainty(
+                earliest, latest, uncertainty.originalExpression()));
+    }
+
     private Optional<AbsoluteDayRange> uncertaintyBounds(HistoricalDateUncertainty uncertainty) {
         Optional<AbsoluteDayRange> earliest = bounds(uncertainty.earliestPossible());
         Optional<AbsoluteDayRange> latest = bounds(uncertainty.latestPossible());
