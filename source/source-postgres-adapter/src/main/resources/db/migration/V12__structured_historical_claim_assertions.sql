@@ -24,7 +24,7 @@ CREATE TABLE historical_claim_assertion (
     valid_through_calendar varchar(64),
     valid_through_approximate boolean,
     valid_through_expression varchar(1000),
-    created_at timestamptz NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
     PRIMARY KEY (tenant_id, claim_id, claim_revision),
     UNIQUE (tenant_id, assertion_id),
     FOREIGN KEY (tenant_id, claim_id, claim_revision)
