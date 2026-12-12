@@ -48,6 +48,7 @@ public final class JdbcHistoricalProjectionRebuildStore implements HistoricalPro
         try (Connection c = source.getConnection()) {
             c.setAutoCommit(false);
             try {
+                setTenantScope(c, tenantId);
                 Optional<RebuildRun> existing = find(c, tenantId, runId);
                 if (existing.isPresent()) {
                     c.commit();
@@ -103,7 +104,16 @@ public final class JdbcHistoricalProjectionRebuildStore implements HistoricalPro
     public Optional<RebuildRun> find(UUID tenantId, UUID runId) {
         Objects.requireNonNull(runId, "runId");
         try (Connection c = source.getConnection()) {
-            return find(c, tenantId, runId);
+            c.setAutoCommit(false);
+            try {
+                setTenantScope(c, tenantId);
+                Optional<RebuildRun> result = find(c, tenantId, runId);
+                c.commit();
+                return result;
+            } catch (SQLException | RuntimeException e) {
+                rollback(c, e);
+                throw e;
+            }
         } catch (SQLException e) {
             throw failure("load historical projection rebuild", e);
         }
