@@ -68,7 +68,7 @@ public final class JdbcHistoricalSourceRepository implements HistoricalSourceRep
  @Override public Optional<HistoricalClaimRevision> findClaimRevisionAsOf(UUID tenant,HistoricalClaimId claimId,Instant recordedAt) {
   Objects.requireNonNull(tenant);Objects.requireNonNull(claimId);Objects.requireNonNull(recordedAt);
   return read(tenant,c->{try(PreparedStatement p=c.prepareStatement(
-   "select claim_id,revision,statement,status,change_reason,actor_ref,recorded_at,superseded_by_claim_id from historical_claim_revision where tenant_id=? and claim_id=? and recorded_at<=? order by recorded_at desc,revision desc limit 1")){
+   "select claim_id,revision,statement,status,change_reason,actor_ref,recorded_at,superseded_by_claim_id from historical_claim_revision where tenant_id=? and claim_id=? and recorded_at<=? order by revision desc limit 1")){
    p.setObject(1,tenant);p.setObject(2,claimId.value());p.setTimestamp(3,Timestamp.from(recordedAt));
    try(ResultSet rs=p.executeQuery()){return rs.next()?Optional.of(mapClaimRevision(rs)):Optional.empty();}
   }});
