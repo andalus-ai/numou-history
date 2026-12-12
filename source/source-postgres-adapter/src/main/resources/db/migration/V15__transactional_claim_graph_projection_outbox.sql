@@ -67,6 +67,13 @@ $$;
 CREATE TRIGGER historical_claim_projection_outbox_immutable
     BEFORE UPDATE OR DELETE ON historical_claim_projection_outbox
     FOR EACH ROW EXECUTE FUNCTION protect_historical_claim_projection_outbox();
+CREATE FUNCTION reject_historical_claim_projection_outbox_truncate()
+RETURNS trigger LANGUAGE plpgsql AS $
+BEGIN RAISE EXCEPTION 'historical claim projection events cannot be truncated'; END;
+$;
+CREATE TRIGGER historical_claim_projection_outbox_no_truncate
+    BEFORE TRUNCATE ON historical_claim_projection_outbox
+    FOR EACH STATEMENT EXECUTE FUNCTION reject_historical_claim_projection_outbox_truncate();
 
 CREATE FUNCTION numou_history_enqueue_claim_projection_event()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
