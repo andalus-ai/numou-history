@@ -84,7 +84,7 @@ BEGIN
         SELECT subject_kind, subject_id INTO subject_kind_value, subject_id_value
           FROM historical_claim WHERE tenant_id=NEW.tenant_id AND claim_id=NEW.claim_id;
         payload_value := jsonb_build_object(
-            'claimId', NEW.claim_id, 'revision', NEW.revision, 'subjectKind', subject_kind_value,
+            'tenantId', NEW.tenant_id, 'claimId', NEW.claim_id, 'revision', NEW.revision, 'subjectKind', subject_kind_value,
             'subjectId', subject_id_value, 'statement', NEW.statement, 'status', NEW.status,
             'changeReason', NEW.change_reason, 'actorRef', NEW.actor_ref,
             'recordedAt', NEW.recorded_at, 'supersededByClaimId', NEW.superseded_by_claim_id);
