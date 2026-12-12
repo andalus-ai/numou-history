@@ -65,7 +65,7 @@ PostgreSQL remains authoritative. Neo4j and timeline/search projections are disp
 - Use stable event identity, event type/schema version, and aggregate revision/sequence to make projection delivery idempotent. Multiple event types may share a claim aggregate revision; event keys, not aggregate ID/revision alone, are unique.
 - Lease claims and acknowledgements must be fenced so an expired worker cannot acknowledge work claimed by a newer worker.
 - Replays must preserve the original event identity and be bounded, observable, and audited.
-- Rebuilds must target an explicit generation, validate it before activation, and use compare-and-set activation against the captured active-generation precondition.
+- Rebuilds must target an explicit generation, validate it before activation, and use compare-and-set activation against the captured active-generation precondition. Rebuild cursors must identify their outbox stream explicitly; claim and relationship streams have independent high-water sequences and may not share a run ID.
 - Failed or cancelled rebuilds must not disturb the active generation.
 
 A projection is never permitted to become the source of truth for historical claims, source revisions, or editorial decisions.
