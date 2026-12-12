@@ -10,7 +10,7 @@ Every assertion that can change over time must keep these dimensions distinct:
 - **Record time**: when the platform accepted the assertion or revision.
 - **Publication time**: when a public-facing projection made the assertion visible.
 
-Do not derive one dimension from another. Preserve unknown, approximate, open-ended, and partially specified dates without silently coercing them to exact instants. Calendar identity and BCE/CE semantics must survive serialization and projection.
+Do not derive one dimension from another. Preserve unknown, approximate, open-ended, and partially specified dates without silently coercing them to exact instants. Claim revision as-of queries are record-time snapshots, not valid-time queries; revision record timestamps must be non-decreasing. Calendar identity and BCE/CE semantics must survive serialization and projection.
 
 ## 2. Assertions, claims, and evidence
 
