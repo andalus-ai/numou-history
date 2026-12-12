@@ -25,6 +25,8 @@ CREATE TABLE historical_claim_projection_outbox (
     CHECK ((lease_owner IS NULL) = (lease_token IS NULL)),
     CHECK (published_at IS NULL OR dead_lettered_at IS NULL)
 );
+CREATE INDEX historical_claim_projection_outbox_tenant_sequence_idx
+    ON historical_claim_projection_outbox(tenant_id, projection_sequence);
 CREATE INDEX historical_claim_projection_outbox_ready_idx
     ON historical_claim_projection_outbox(available_at, created_at, event_id)
     WHERE published_at IS NULL AND dead_lettered_at IS NULL;
