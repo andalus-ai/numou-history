@@ -31,6 +31,15 @@ public final class HistoricalClaimLifecycleService {
         return repository.findLatestClaimRevision(tenant, claimId);
     }
 
+    /** Reads the claim revision visible at a record-time instant, not valid-time. */
+    public Optional<HistoricalClaimRevision> findAsOf(HistoricalClaimId claimId, java.time.Instant recordedAt) {
+        UUID tenant = requireTenant();
+        Objects.requireNonNull(claimId, "claimId");
+        Objects.requireNonNull(recordedAt, "recordedAt");
+        authorization.requireCanReadClaim(tenant, claimId);
+        return repository.findClaimRevisionAsOf(tenant, claimId, recordedAt);
+    }
+
     public List<HistoricalClaimRevision> history(HistoricalClaimId claimId, int limit) {
         UUID tenant = requireTenant();
         Objects.requireNonNull(claimId);
