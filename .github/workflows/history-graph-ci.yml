@@ -1,0 +1,48 @@
+name: History graph and source CI
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "chronology/**"
+      - "entities/**"
+      - "events/**"
+      - "graph-*/**"
+      - "source/**"
+      - "pom.xml"
+      - ".github/workflows/history-graph-ci.yml"
+  push:
+    branches: ["**"]
+    paths:
+      - "chronology/**"
+      - "entities/**"
+      - "events/**"
+      - "graph-*/**"
+      - "source/**"
+      - "pom.xml"
+      - ".github/workflows/history-graph-ci.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: history-graph-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  graph-and-source-verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Verify complete History reactor (PostgreSQL and Neo4j Testcontainers)
+        run: |
+          mvn -B -ntp -f chronology/pom.xml install
+          mvn -B -ntp -f pom.xml verify

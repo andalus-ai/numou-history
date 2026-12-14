@@ -22,6 +22,31 @@ public final class Neo4jHistoricalGraphSchema {
         FOR (g:HistoricalProjectionGeneration)
         REQUIRE (g.scopeKey, g.generationId) IS UNIQUE
         """;
+    private static final String CLAIM_CONSTRAINT = """
+        CREATE CONSTRAINT history_claim_identity IF NOT EXISTS
+        FOR (c:HistoricalClaim)
+        REQUIRE (c.scopeKey, c.claimId) IS UNIQUE
+        """;
+    private static final String CLAIM_REVISION_CONSTRAINT = """
+        CREATE CONSTRAINT history_claim_revision_identity IF NOT EXISTS
+        FOR (r:HistoricalClaimRevision)
+        REQUIRE (r.scopeKey, r.claimId, r.revision) IS UNIQUE
+        """;
+    private static final String CLAIM_ASSERTION_CONSTRAINT = """
+        CREATE CONSTRAINT history_claim_assertion_identity IF NOT EXISTS
+        FOR (a:HistoricalClaimAssertion)
+        REQUIRE (a.scopeKey, a.claimId, a.revision) IS UNIQUE
+        """;
+    private static final String CLAIM_RELATION_CONSTRAINT = """
+        CREATE CONSTRAINT history_claim_relation_identity IF NOT EXISTS
+        FOR (r:HistoricalClaimRelation)
+        REQUIRE (r.scopeKey, r.relationId) IS UNIQUE
+        """;
+    private static final String CONTRADICTION_DECISION_CONSTRAINT = """
+        CREATE CONSTRAINT history_claim_decision_identity IF NOT EXISTS
+        FOR (d:HistoricalClaimContradictionDecision)
+        REQUIRE (d.scopeKey, d.relationId, d.sequence) IS UNIQUE
+        """;
     private static final String ACTIVE_GENERATION_CONSTRAINT = """
         CREATE CONSTRAINT history_projection_active_scope IF NOT EXISTS
         FOR (a:HistoricalProjectionActiveGeneration)
@@ -37,6 +62,11 @@ public final class Neo4jHistoricalGraphSchema {
                 tx.run(ENTITY_CONSTRAINT).consume();
                 tx.run(GENERATION_CONSTRAINT).consume();
                 tx.run(ACTIVE_GENERATION_CONSTRAINT).consume();
+                tx.run(CLAIM_CONSTRAINT).consume();
+                tx.run(CLAIM_REVISION_CONSTRAINT).consume();
+                tx.run(CLAIM_ASSERTION_CONSTRAINT).consume();
+                tx.run(CLAIM_RELATION_CONSTRAINT).consume();
+                tx.run(CONTRADICTION_DECISION_CONSTRAINT).consume();
                 return null;
             });
         }

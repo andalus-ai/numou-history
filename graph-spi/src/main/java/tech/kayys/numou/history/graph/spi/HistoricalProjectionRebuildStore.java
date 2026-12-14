@@ -22,8 +22,6 @@ public interface HistoricalProjectionRebuildStore {
     }
 
     Optional<RebuildRun> find(UUID tenantId, UUID runId);
-
-    Optional<RebuildRun> find(UUID tenantId, UUID runId);
     List<ReplayEvent> nextPage(UUID tenantId, UUID runId, int limit);
     /**
      * Legacy checkpoint API retained for source compatibility. New workers must use

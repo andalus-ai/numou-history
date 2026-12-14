@@ -10,7 +10,7 @@
 - Preserve valid time, record time, and publication time as distinct dimensions. Claim as-of reads use record time only; enforce monotonic revision record timestamps so the selected revision is deterministic.
 - Never infer exact dates or confidence windows from approximate or partial historical expressions.
 - Bind evidence and structured assertions to exact immutable revisions.
-- Treat revisions, evidence, editorial decisions, structured assertions, claim relationships, and contradiction resolutions as append-only.
+- Treat revisions, evidence, editorial decisions, structured assertions, claim relationships, contradiction resolutions, and projection event content as append-only.\n- Capture graph projection events from authoritative source writes in the same PostgreSQL transaction; never publish directly from application memory.\n- Keep source-owned outbox capture independent of graph adapter dependencies. Graph workers may consume the source outbox but must not make Neo4j authoritative.\n- Claim graph projection events are tenant-scoped; delivery workers use a dedicated database principal and explicit worker RLS context, with lease-token fencing and audited replay.\n- Rebuild jobs must select the matching outbox stream (`RELATIONSHIPS` or `CLAIMS`); never replay a claim stream using relationship cursors or share a rebuild run ID across streams.
 - Claim relationships reference exact immutable revisions; never duplicate lifecycle supersession with a second relationship type.
 - Contradiction resolution preserves both claims and records an attributed editorial disposition; never infer truth or erase competing evidence.
 - Enforce tenant isolation in PostgreSQL with forced RLS and tenant-scoped foreign keys.
