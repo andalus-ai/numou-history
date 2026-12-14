@@ -110,6 +110,56 @@ class HistoricalDateUncertaintyTest {
     }
 
     @Test
+    void comparesQuantifiedUncertaintyDirectlyWithExactAndPartialDates() {
+        HistoricalDateUncertainty interval = new HistoricalDateUncertainty(
+                HistoricalDate.year(1190, GREGORIAN),
+                HistoricalDate.year(1210, GREGORIAN), "c. 1200 CE");
+
+        assertEquals(UncertainTemporalRelation.DEFINITELY_BEFORE,
+                CHRONOLOGY.compare(interval, HistoricalDate.year(1220, GREGORIAN)).orElseThrow());
+        assertEquals(UncertainTemporalRelation.DEFINITELY_BEFORE,
+                CHRONOLOGY.compare(HistoricalDate.year(1180, GREGORIAN), interval).orElseThrow());
+        assertEquals(UncertainTemporalRelation.POSSIBLY_OVERLAPS,
+                CHRONOLOGY.compare(interval, HistoricalDate.month(1205, 6, GREGORIAN)).orElseThrow());
+        assertEquals(UncertainTemporalRelation.DEFINITELY_AFTER,
+                CHRONOLOGY.compare(HistoricalDate.year(1220, GREGORIAN), interval).orElseThrow());
+    }
+
+    @Test
+    void convertsQuantifiedYearIntervalAcrossCalendarsWithoutDroppingDays() {
+        HistoricalDateUncertainty gregorian = new HistoricalDateUncertainty(
+                HistoricalDate.year(1582, GregorianCalendarDateConverter.ID),
+                HistoricalDate.year(1583, GregorianCalendarDateConverter.ID),
+                "1582-1583 Gregorian");
+
+        HistoricalDateUncertainty julian = CHRONOLOGY.convert(
+                gregorian, JulianCalendarDateConverter.ID).orElseThrow();
+
+        assertEquals(JulianCalendarDateConverter.ID, julian.earliestPossible().calendarSystem());
+        assertEquals(DatePrecision.DAY, julian.earliestPossible().precision());
+        assertEquals(DatePrecision.DAY, julian.latestPossible().precision());
+        assertEquals(gregorian.originalExpression(), julian.originalExpression());
+        assertEquals(UncertainTemporalRelation.SAME_POSSIBLE_INTERVAL,
+                CHRONOLOGY.compare(gregorian, julian).orElseThrow());
+    }
+
+    @Test
+    void sameCalendarUncertaintyConversionPreservesOriginalPrecision() {
+        HistoricalDateUncertainty original = new HistoricalDateUncertainty(
+                HistoricalDate.year(1190, GREGORIAN),
+                HistoricalDate.year(1210, GREGORIAN), "c. 1200");
+
+        assertSame(original, CHRONOLOGY.convert(original, GREGORIAN).orElseThrow());
+    }
+
+    @Test
+    void unknownTargetCalendarDoesNotGuessAnUncertaintyConversion() {
+        HistoricalDateUncertainty original = HistoricalDateUncertainty.exact(
+                HistoricalDate.day(1066, 10, 14, GREGORIAN));
+        assertTrue(CHRONOLOGY.convert(original, CalendarSystemId.of("unknown-calendar")).isEmpty());
+    }
+
+    @Test
     void rejectsOverlongSourceExpression() {
         assertThrows(IllegalArgumentException.class, () -> new HistoricalDateUncertainty(
                 HistoricalDate.year(1190, GREGORIAN),
