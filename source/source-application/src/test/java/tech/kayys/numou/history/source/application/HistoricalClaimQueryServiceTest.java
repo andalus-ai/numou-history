@@ -35,7 +35,7 @@ class HistoricalClaimQueryServiceTest {
         HistoricalClaimQueryService service = new HistoricalClaimQueryService(repository, () -> tenant, authorization);
 
         HistoricalClaimQueryPage page = service.search(new HistoricalClaimQuery(null, null, null, null,
-                null, null, null, 10));
+                null, null, null, null, 10));
 
         assertEquals(List.of(hit), page.items());
         assertNull(page.nextCursor());
@@ -45,9 +45,9 @@ class HistoricalClaimQueryServiceTest {
 
     @Test void queryRejectsUnboundedPageSizesAndInvalidPredicateCodes() {
         assertThrows(IllegalArgumentException.class,
-                () -> new HistoricalClaimQuery(null, null, null, null, null, null, null, 101));
+                () -> new HistoricalClaimQuery(null, null, null, null, null, null, null, null, 101));
         assertThrows(IllegalArgumentException.class,
-                () -> new HistoricalClaimQuery(null, null, null, "contains spaces", null, null, null, 10));
+                () -> new HistoricalClaimQuery(null, null, null, "contains spaces", null, null, null, null, 10));
     }
 
     @Test void pageReturnsStableCursorWhenRepositoryHasMoreRows() {
@@ -63,7 +63,7 @@ class HistoricalClaimQueryServiceTest {
                 });
 
         HistoricalClaimQueryPage page = service.search(new HistoricalClaimQuery(null, null, null, null,
-                null, null, null, 1));
+                null, null, null, null, 1));
 
         assertEquals(List.of(first), page.items());
         assertEquals(new HistoricalClaimQuery.Cursor(time, first.claim().id().value()), page.nextCursor());
