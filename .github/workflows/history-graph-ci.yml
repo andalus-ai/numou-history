@@ -24,6 +24,7 @@ on:
 
 permissions:
   contents: read
+  packages: read
 
 concurrency:
   group: history-graph-ci-${{ github.workflow }}-${{ github.ref }}
@@ -34,14 +35,31 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
-      - name: Checkout
+      - name: Checkout History
         uses: actions/checkout@v4
+
+      - name: Checkout Geo domain dependency
+        uses: actions/checkout@v4
+        with:
+          repository: andalus-ai/numou-geo
+          ref: main
+          path: .external/numou-geo
+          persist-credentials: false
+
       - name: Set up Java 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "21"
           cache: maven
+          server-id: numou-github-packages
+          server-username: GITHUB_ACTOR
+          server-password: GITHUB_TOKEN
+
+      - name: Install shared Geo domain artifact
+        working-directory: .external/numou-geo
+        run: mvn -B -ntp -f geo-domain/pom.xml install
+
       - name: Verify complete History reactor (PostgreSQL and Neo4j Testcontainers)
         run: |
           mvn -B -ntp -f chronology/pom.xml install
