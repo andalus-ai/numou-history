@@ -45,13 +45,34 @@ public final class JdbcHistoricalClaimQueryRepository implements HistoricalClaim
             sql.append(" and r.statement ilike ?");
             args.add("%" + escapeLike(query.text()) + "%");
         }
-        if (query.predicateCode() != null) {
+        if (query.predicateCode() != null || query.validAt() != null) {
             sql.append("""
                  and exists (select 1 from historical_claim_assertion a
                               where a.tenant_id=c.tenant_id and a.claim_id=c.claim_id
-                                and a.claim_revision=r.revision and a.predicate_code=?)
+                                and a.claim_revision=r.revision
                 """);
-            args.add(query.predicateCode());
+            if (query.predicateCode() != null) {
+                sql.append(" and a.predicate_code=?");
+                args.add(query.predicateCode());
+            }
+            if (query.validAt() != null) {
+                var date = query.validAt();
+                sql.append("""
+                     and a.valid_from_year is not null and a.valid_from_calendar=?
+                     and (a.valid_from_year < ? or (a.valid_from_year = ? and
+                          (a.valid_from_precision='YEAR' or a.valid_from_month < ? or
+                           (a.valid_from_month = ? and (a.valid_from_precision='MONTH' or a.valid_from_day <= ?)))))
+                     and (a.valid_through_year > ? or (a.valid_through_year = ? and
+                          (a.valid_through_precision='YEAR' or a.valid_through_month > ? or
+                           (a.valid_through_month = ? and (a.valid_through_precision='MONTH' or a.valid_through_day >= ?)))))
+                    """);
+                args.add(date.calendarSystem().value());
+                args.add(date.astronomicalYear()); args.add(date.astronomicalYear());
+                args.add(date.month()); args.add(date.month()); args.add(date.day());
+                args.add(date.astronomicalYear()); args.add(date.astronomicalYear());
+                args.add(date.month()); args.add(date.month()); args.add(date.day());
+            }
+            sql.append(")");
         }
         if (query.after() != null) {
             sql.append(" and (r.recorded_at < ? or (r.recorded_at = ? and c.claim_id < ?))");
