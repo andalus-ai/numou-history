@@ -23,6 +23,15 @@
 - Enforce tenant isolation in PostgreSQL with forced RLS and tenant-scoped foreign keys.
 - Fence concurrent writes using expected revisions and database row locks.
 
+## Historical claim queries
+
+- Resolve tenant identity only from trusted host context; never accept tenant IDs from query payloads.
+- Authorize claim discovery and every returned claim before exposing results.
+- Use bounded keyset pagination with a stable (recorded_at, claim_id) cursor; do not use unbounded offsets.
+- Keep record-time filters separate from historical valid-time filters. A valid-time point query must be day-precision and calendar-explicit; never expand partial dates into invented intervals.
+- Query PostgreSQL as the authoritative source. Neo4j search is optional acceleration only and must expose projection freshness/watermarks before results can be treated as complete.
+- Bind predicate filters to the exact immutable claim revision selected by the record-time query.
+
 ## Database changes
 
 - Add forward-only Flyway migrations; never rewrite a migration already released on main.
