@@ -46,14 +46,15 @@ jobs:
           persist-credentials: false
 
       - name: Set up Java 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "21"
           cache: maven
 
       - name: Install shared Geo domain artifact
-        run: mvn -B -ntp -f .external/numou-geo/geo-domain/pom.xml install
+        working-directory: .external/numou-geo
+        run: mvn -B -ntp -f geo-domain/pom.xml install
 
       - name: Verify complete History reactor (PostgreSQL and Neo4j Testcontainers)
         run: |
