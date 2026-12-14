@@ -21,6 +21,7 @@ The `entities` module reuses the shared `numou-geo-domain` artifact from [numou-
 - **M13 — Claim relationships:** immutable, directed edges bind exact claim revisions with SUPPORTS, CONTRADICTS, QUALIFIES, and DERIVES_FROM semantics. Contradiction decisions are append-only and attributed; competing claims and evidence are preserved.
 - **M14 — Claim record-time reads:** claim revisions can be queried as of a record-time instant. PostgreSQL enforces non-decreasing record timestamps so historical editorial snapshots are reproducible. This is record time, not historical valid time.
 - **M15 — Claim graph projection:** source-owned PostgreSQL triggers append immutable, sequenced, versioned projection events in the same transaction as claim revisions, structured assertions, claim relationships, and contradiction decisions. A graph worker consumes the tenant-scoped outbox with fenced leases, bounded retries, and audited replay. Neo4j projects revision-specific claim/assertion nodes and relationship/decision links into active and staging generations. Rebuilds explicitly select the relationship or claim outbox stream.
+- **M16 — Authorized claim query:** tenant-authorized search supports subject, predicate, status, narrative text, record-time snapshots, and calendar-explicit day-precision valid-time filters. PostgreSQL selects the exact immutable claim revision and predicate assertion; bounded keyset pagination uses a stable record-time/claim identity cursor. Query results are not graph-completeness claims.
 
 ## Architecture
 
