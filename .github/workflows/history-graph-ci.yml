@@ -24,6 +24,7 @@ on:
 
 permissions:
   contents: read
+  packages: read
 
 concurrency:
   group: history-graph-ci-${{ github.workflow }}-${{ github.ref }}
@@ -51,6 +52,9 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: maven
+          server-id: numou-github-packages
+          server-username: GITHUB_ACTOR
+          server-password: GITHUB_TOKEN
 
       - name: Install shared Geo domain artifact
         working-directory: .external/numou-geo
