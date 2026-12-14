@@ -1,0 +1,40 @@
+package tech.kayys.numou.history.source.spi;
+
+import tech.kayys.numou.history.source.domain.HistoricalClaimStatus;
+import java.time.Instant;
+import java.util.Objects;
+import java.util.UUID;
+
+/** Bounded keyset query. A null record-time bound means the current claim revision. */
+public record HistoricalClaimQuery(
+        String text,
+        String subjectKind,
+        String subjectId,
+        String predicateCode,
+        HistoricalClaimStatus status,
+        Instant recordedAtOrBefore,
+        Cursor after,
+        int limit) {
+    public HistoricalClaimQuery {
+        text = normalize(text, 500, "text");
+        subjectKind = normalize(subjectKind, 80, "subjectKind");
+        subjectId = normalize(subjectId, 200, "subjectId");
+        predicateCode = normalize(predicateCode, 80, "predicateCode");
+        if (predicateCode != null && !predicateCode.matches("[A-Z][A-Z0-9_.:-]{1,79}"))
+            throw new IllegalArgumentException("predicateCode must be a stable uppercase code");
+        if (limit < 1 || limit > 100) throw new IllegalArgumentException("limit must be between 1 and 100");
+    }
+    private static String normalize(String value, int max, String field) {
+        if (value == null) return null;
+        String v = value.trim();
+        if (v.isEmpty()) return null;
+        if (v.length() > max) throw new IllegalArgumentException(field + " exceeds " + max + " characters");
+        return v;
+    }
+    public record Cursor(Instant recordedAt, UUID claimId) {
+        public Cursor {
+            Objects.requireNonNull(recordedAt, "recordedAt");
+            Objects.requireNonNull(claimId, "claimId");
+        }
+    }
+}
