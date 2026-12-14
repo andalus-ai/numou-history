@@ -10,19 +10,30 @@ Every assertion that can change over time must keep these dimensions distinct:
 - **Record time**: when the platform accepted the assertion or revision.
 - **Publication time**: when a public-facing projection made the assertion visible.
 
-Do not derive one dimension from another. Preserve unknown, approximate, open-ended, and partially specified dates without silently coercing them to exact instants. Calendar identity and BCE/CE semantics must survive serialization and projection. Quantified uncertainty requires explicit inclusive earliest/latest bounds; an unquantified approximation must never be expanded into a guessed interval. Cross-calendar uncertainty conversion must normalize the entire inclusive interval on the shared absolute-day axis and expose converted endpoints at day precision, while same-calendar conversion preserves source precision.
+Do not derive one dimension from another. Preserve unknown, approximate, open-ended, and partially specified dates without silently coercing them to exact instants. Claim revision as-of queries are record-time snapshots, not valid-time queries; revision record timestamps must be non-decreasing. Calendar identity and BCE/CE semantics must survive serialization and projection.
 
 ## 2. Assertions, claims, and evidence
 
 A historical claim is not the same thing as an event or entity.
 
 - Claims are attributable assertions about a subject and predicate, optionally qualified by object, scope, and valid-time interval.
+- A structured assertion is attached to exactly one immutable claim revision. Its subject must match the claim's immutable subject; its predicate is a stable code; its object is explicitly typed as an entity reference or literal.
+- Valid-time endpoints reuse `chronology` date values and preserve calendar identity, precision, approximation, and source expression. Missing valid time remains missing; record time must not be substituted for it.
+- A later claim revision may carry a new assertion. Prior revision assertions remain queryable and immutable; stale revisions cannot receive new assertions.
 - Evidence links identify the exact source revision and locator supporting or contradicting a claim.
 - A locator must be stable within its source revision (page, folio, paragraph, timestamp, archival identifier, or another typed locator).
 - Source assessments must retain their methodology, assessor, assessment time, and revision; a score without methodology is not portable evidence.
 - Contradictory evidence is first-class. Never overwrite an earlier claim merely because a later source disagrees.
 
 A claim without evidence may be recorded as an explicitly unsubstantiated editorial assertion, but must never be represented as source-verified.
+
+### Claim-to-claim relationships and contradiction handling
+
+- Relationship edges bind exact claim revisions, not mutable claim heads. Older revisions remain linkable after later revisions exist.
+- Relationship kinds are directional: SUPPORTS, CONTRADICTS, QUALIFIES, and DERIVES_FROM. Claim lifecycle SUPERSEDED remains the sole supersession mechanism; do not duplicate it as another edge type.
+- CONTRADICTS is symmetric for duplicate detection, while its stored orientation remains stable for actor-facing decisions.
+- A contradiction is not a verdict. Editorial decisions are append-only and can accept either side, preserve both as plausible, remain unresolved, or withdraw only the relationship. They never rewrite, delete, or auto-reject either claim.
+- Every relationship endpoint must reference an exact same-tenant immutable claim revision. Resolution history is sequence-ordered under a row lock and database-generated record time.
 
 ## 3. Immutability and correction
 
