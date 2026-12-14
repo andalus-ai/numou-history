@@ -1,30 +1,40 @@
 # Repository implementation guidance
 
 ## Architecture
+
 - Keep PostgreSQL authoritative; Neo4j and other timeline/search graphs are disposable projections.
 - Preserve module ownership: `chronology` owns date/calendar semantics; `events` and `entities` own canonical records; `source` owns source catalog, claims, evidence, assessments, and provenance.
 - Reuse existing domain types and capabilities. Do not duplicate calendar, tenant, identity, document-storage, geospatial, or workflow implementations.
+- Reuse `numou-geo-domain` for geospatial primitives. Do not create a History-local GeoPoint or copy Geo domain code into this repository.
 - Keep domain modules framework-neutral. Put runtime adapters and orchestration in application/adapter modules.
 
 ## Historical integrity
+
 - Preserve valid time, record time, and publication time as distinct dimensions. Claim as-of reads use record time only; enforce monotonic revision record timestamps so the selected revision is deterministic.
 - Never infer exact dates or confidence windows from approximate or partial historical expressions.
 - Bind evidence and structured assertions to exact immutable revisions.
-- Treat revisions, evidence, editorial decisions, structured assertions, claim relationships, contradiction resolutions, and projection event content as append-only.\n- Capture graph projection events from authoritative source writes in the same PostgreSQL transaction; never publish directly from application memory.\n- Keep source-owned outbox capture independent of graph adapter dependencies. Graph workers may consume the source outbox but must not make Neo4j authoritative.\n- Claim graph projection events are tenant-scoped; delivery workers use a dedicated database principal and explicit worker RLS context, with lease-token fencing and audited replay.\n- Rebuild jobs must select the matching outbox stream (`RELATIONSHIPS` or `CLAIMS`); never replay a claim stream using relationship cursors or share a rebuild run ID across streams.
+- Treat revisions, evidence, editorial decisions, structured assertions, claim relationships, contradiction resolutions, and projection event content as append-only.
+- Capture graph projection events from authoritative source writes in the same PostgreSQL transaction; never publish directly from application memory.
+- Keep source-owned outbox capture independent of graph adapter dependencies. Graph workers may consume the source outbox but must not make Neo4j authoritative.
+- Claim graph projection events are tenant-scoped; delivery workers use a dedicated database principal and explicit worker RLS context, with lease-token fencing and audited replay.
+- Rebuild jobs must select the matching outbox stream (`RELATIONSHIPS` or `CLAIMS`); never replay a claim stream using relationship cursors or share a rebuild run ID across streams.
 - Claim relationships reference exact immutable revisions; never duplicate lifecycle supersession with a second relationship type.
 - Contradiction resolution preserves both claims and records an attributed editorial disposition; never infer truth or erase competing evidence.
 - Enforce tenant isolation in PostgreSQL with forced RLS and tenant-scoped foreign keys.
 - Fence concurrent writes using expected revisions and database row locks.
 
 ## Database changes
+
 - Add forward-only Flyway migrations; never rewrite a migration already released on main.
 - Add same-tenant foreign keys, constraints, indexes, forced RLS policies, and append-only triggers for new authoritative records.
 - Prefer database-generated timestamps for persisted record-time metadata.
 - Test migrations and transaction/RLS/locking behavior with PostgreSQL Testcontainers.
 
 ## Build and verification
+
 - Java 21, Maven, UTF-8.
+- Install the external Geo dependency before the History reactor: `mvn -B -ntp -f .external/numou-geo/geo-domain/pom.xml install`.
 - Root reactor: `mvn -B -ntp -f pom.xml verify`.
 - Standalone source reactor: install chronology first with `mvn -B -ntp -f chronology/pom.xml install`, then `mvn -B -ntp -f source/pom.xml verify`.
-- Do not report PostgreSQL integration tests as passed when Testcontainers skipped because Docker is unavailable.
+- Do not report PostgreSQL or Neo4j integration tests as passed when Testcontainers skipped because Docker is unavailable.
 - Update README and architecture contracts when a milestone changes public domain semantics.
