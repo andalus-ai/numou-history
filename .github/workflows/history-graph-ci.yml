@@ -44,5 +44,5 @@ jobs:
           cache: maven
       - name: Verify complete History reactor (PostgreSQL and Neo4j Testcontainers)
         run: |
-          mvn -B -ntp -f geo/pom.xml install
+          mvn -B -ntp -f chronology/pom.xml install
           mvn -B -ntp -f pom.xml verify
