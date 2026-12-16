@@ -38,6 +38,9 @@
 - Bind the latest evidence review to the selected immutable claim revision, using database review sequence rather than caller timestamps for ordering.
 - Execute claim selection and provenance hydration through one tenant-scoped PostgreSQL REPEATABLE READ unit of work; do not open separate connections for the two halves of a query page.
 - Multi-page historical queries must pin the first page's per-tenant commit-ordered revision watermark in the continuation cursor. Never rely on caller timestamps alone to exclude rows committed after page one.
+- Expose transport continuation through the versioned HMAC-SHA-256 cursor codec; bind tokens to the trusted tenant, canonical filter fingerprint, page size, key ID, issue time, and expiry.
+- Keep cursor signing keys in host-managed secret storage, require at least 256 bits, use constant-time MAC comparison, and retain previous verification keys only for the maximum cursor lifetime during rotation.
+- Never log continuation tokens or accept a client-supplied typed cursor at the transport boundary; decode against the trusted tenant and unchanged query filters before executing the next page.
 - Keep claim and source authorization checks inside the read-unit-of-work callback, before returning any page; roll back and fail closed on denial or provenance overflow.
 - Treat the read session as callback-scoped; never retain it or use it after the transaction completes.
 - Authorize both claim visibility and each cited source's visibility before returning excerpts or source metadata.

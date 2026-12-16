@@ -55,3 +55,8 @@ Operational metrics and recovery procedures are documented in [Historical graph 
 ## Data integrity contracts
 
 Cross-module invariants for temporal semantics, evidence-backed claims, immutable corrections, tenant authorization, projections, exports, and regression testing are defined in [Historical data integrity contracts](docs/architecture/HISTORY-DATA-INTEGRITY-CONTRACTS.md).
+
+
+### Secure historical query continuation (M20)
+
+The application exposes `searchWithToken` for transport-facing pagination. Clients preserve the opaque, versioned HMAC-SHA-256 continuation token unchanged; the codec binds it to trusted tenant identity, a SHA-256 fingerprint of the normalized filters and page size, the key ID, the record-time/claim keyset position, the commit-ordered snapshot watermark, and an expiry. Configure a host-managed key provider with at least 256-bit secrets. During rotation, retain previous verification keys for no longer than the configured maximum token lifetime. Never log tokens or accept tenant identity from a token.

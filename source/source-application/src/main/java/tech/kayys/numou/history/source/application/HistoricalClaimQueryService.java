@@ -22,9 +22,34 @@ public final class HistoricalClaimQueryService {
         this.authorization = Objects.requireNonNull(authorization);
     }
 
+    /**
+     * Transport boundary for clients: accepts and returns only authenticated opaque tokens.
+     * The tenant is resolved from trusted host context, never from the token or query DTO.
+     */
+    public HistoricalClaimQueryTokenPage searchWithToken(
+            HistoricalClaimQuery query, String continuationToken, HistoricalClaimQueryCursorCodec codec) {
+        Objects.requireNonNull(query, "query");
+        Objects.requireNonNull(codec, "codec");
+        if (query.after() != null)
+            throw new IllegalArgumentException("transport queries must not supply a typed cursor");
+        UUID tenant = Objects.requireNonNull(tenantContext.requireTenantId(), "trusted tenant context");
+        HistoricalClaimQuery.Cursor cursor = continuationToken == null
+                ? null : codec.decode(tenant, query, continuationToken);
+        HistoricalClaimQuery effective = new HistoricalClaimQuery(
+                query.text(), query.subjectKind(), query.subjectId(), query.predicateCode(),
+                query.status(), query.recordedAtOrBefore(), query.validAt(), cursor, query.limit());
+        HistoricalClaimQueryPage page = search(tenant, effective);
+        String nextToken = page.nextCursor() == null ? null : codec.encode(tenant, query, page.nextCursor());
+        return new HistoricalClaimQueryTokenPage(page.items(), nextToken);
+    }
+
     public HistoricalClaimQueryPage search(HistoricalClaimQuery query) {
         Objects.requireNonNull(query, "query");
         UUID tenant = Objects.requireNonNull(tenantContext.requireTenantId(), "trusted tenant context");
+        return search(tenant, query);
+    }
+
+    private HistoricalClaimQueryPage search(UUID tenant, HistoricalClaimQuery query) {
         authorization.requireCanSearchClaims(tenant);
         return readUnitOfWork.execute(tenant, session -> {
             long snapshotSequence = query.after() == null

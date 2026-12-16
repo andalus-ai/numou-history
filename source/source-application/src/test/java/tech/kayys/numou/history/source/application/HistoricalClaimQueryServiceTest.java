@@ -109,6 +109,34 @@ class HistoricalClaimQueryServiceTest {
         assertEquals(new HistoricalClaimQuery.Cursor(time, first.claim().id().value(), 900), page.nextCursor());
     }
 
+
+    @Test void tokenBoundaryRoundTripsContinuationWithoutExposingTypedCursor() {
+        UUID tenant = UUID.randomUUID();
+        Instant time = Instant.parse("2026-01-01T00:00:00Z");
+        HistoricalClaimQueryHit first = hit(UUID.randomUUID(), time);
+        HistoricalClaimQueryHit second = hit(UUID.randomUUID(), time.minusSeconds(1));
+        HistoricalClaimQueryService service = new HistoricalClaimQueryService(
+                unitOfWork(List.of(first, second), List.of(), new AtomicInteger()), () -> tenant, allowAll());
+        byte[] secret = new byte[32];
+        var keys = new HistoricalClaimQueryCursorKeyProvider() {
+            public SigningKey currentKey() { return new SigningKey("test-key", secret); }
+            public SigningKey findVerificationKey(String id) {
+                return "test-key".equals(id) ? new SigningKey("test-key", secret) : null;
+            }
+        };
+        var codec = new HistoricalClaimQueryCursorCodec(keys,
+                java.time.Clock.fixed(time, java.time.ZoneOffset.UTC), java.time.Duration.ofHours(1));
+        HistoricalClaimQuery query = query(1);
+
+        HistoricalClaimQueryTokenPage firstPage = service.searchWithToken(query, null, codec);
+        assertNotNull(firstPage.nextCursorToken());
+        assertEquals(900, codec.decode(tenant, query, firstPage.nextCursorToken()).snapshotSequence());
+        HistoricalClaimQueryTokenPage nextPage = service.searchWithToken(query, firstPage.nextCursorToken(), codec);
+        assertNotNull(nextPage);
+        assertThrows(IllegalArgumentException.class,
+                () -> service.searchWithToken(query, firstPage.nextCursorToken() + "x", codec));
+    }
+
     private static HistoricalClaimQueryReadUnitOfWork unitOfWork(
             List<HistoricalClaimQueryHit> hits, List<HistoricalClaimEvidenceProvenance> provenance,
             AtomicInteger executions) {
