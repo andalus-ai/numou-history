@@ -106,7 +106,7 @@ class HistoricalClaimQueryServiceTest {
         HistoricalClaimQueryPage page = service.search(query(1));
 
         assertEquals(List.of(first), page.items());
-        assertEquals(new HistoricalClaimQuery.Cursor(time, first.claim().id().value()), page.nextCursor());
+        assertEquals(new HistoricalClaimQuery.Cursor(time, first.claim().id().value(), 900), page.nextCursor());
     }
 
     private static HistoricalClaimQueryReadUnitOfWork unitOfWork(
@@ -116,7 +116,9 @@ class HistoricalClaimQueryServiceTest {
             @Override public <T> T execute(UUID tenantId, Function<Session, T> callback) {
                 executions.incrementAndGet();
                 return callback.apply(new Session() {
-                    @Override public List<HistoricalClaimQueryHit> search(HistoricalClaimQuery query) {
+                    @Override public long highWaterMark() { return 900; }
+                    @Override public List<HistoricalClaimQueryHit> search(HistoricalClaimQuery query, long snapshotSequence) {
+                        assertEquals(900, snapshotSequence);
                         return hits;
                     }
                     @Override public List<HistoricalClaimEvidenceProvenance> findEvidenceProvenance(
