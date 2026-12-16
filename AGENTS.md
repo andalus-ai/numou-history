@@ -32,6 +32,16 @@
 - Query PostgreSQL as the authoritative source. Neo4j search is optional acceleration only and must expose projection freshness/watermarks before results can be treated as complete.
 - Bind predicate filters to the exact immutable claim revision selected by the record-time query.
 
+## Evidence provenance query
+
+- Resolve every claim evidence link to the exact immutable source revision pinned by `source_revision`; never substitute the source's current revision.
+- Bind the latest evidence review to the selected immutable claim revision, using database review sequence rather than caller timestamps for ordering.
+- Authorize both claim visibility and each cited source's visibility before returning excerpts or source metadata.
+- Bound evidence hydration independently from claim page size; fail closed rather than silently truncating provenance.
+- Preserve evidence relation, locator type, locator, excerpt, source revision, and review decision as distinct provenance fields.
+- Do not interpret an evidence review as proof of historical truth; it is an attributed editorial assessment.
+- Keep PostgreSQL as the authoritative provenance read path; any graph projection must expose its watermark and must not replace source revision pinning.
+
 ## Database changes
 
 - Add forward-only Flyway migrations; never rewrite a migration already released on main.
