@@ -37,3 +37,8 @@ The claim search and provenance hydration execute through one tenant-scoped Post
 ## Runtime integration
 
 The application and SPI remain framework-neutral. A deployment may expose this service through an optional runtime adapter (including Quarkus 4), but HTTP transport, authentication integration, serialization, health checks, and telemetry belong outside the domain and persistence contracts.
+
+
+### M21 query hot-path indexes
+
+The PostgreSQL query adapter selects the latest snapshot-visible claim revision by the per-tenant commit sequence, not by rescanning revision order. Migration V17 adds `(tenant_id, claim_id, record_sequence DESC)` for that bounded lookup and `(tenant_id, subject_kind, subject_id, claim_id)` for subject-filtered discovery. Existing indexes already cover claim-evidence hydration and latest review lookup; do not add duplicate indexes for those paths. The PostgreSQL integration suite checks that the planner can use both new indexes. Validate with representative tenant cardinalities and `EXPLAIN (ANALYZE, BUFFERS)` before adding further indexes; avoid indexing free-text `ILIKE '%term%'` without a separately designed text-search contract.
