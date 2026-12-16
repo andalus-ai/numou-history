@@ -197,4 +197,59 @@ class JdbcHistoricalClaimProvenanceIntegrationTest {
         var afterCommit = repository.findEvidenceProvenance(tenant, new HistoricalClaimId(claimId), 1, 10);
         assertEquals(EvidenceReviewDecision.REJECT, afterCommit.get(0).latestReview().decision());
     }
+
+    @Test void continuationExcludesClaimsCommittedAfterTheFirstPageWatermark() throws Exception {
+        UUID tenant = UUID.randomUUID();
+        UUID newest = UUID.randomUUID();
+        UUID older = UUID.randomUUID();
+        UUID late = UUID.randomUUID();
+        Instant newestTime = Instant.parse("2022-01-01T00:00:00Z");
+        Instant olderTime = Instant.parse("2020-01-01T00:00:00Z");
+        Instant lateTime = Instant.parse("2021-01-01T00:00:00Z");
+        insertClaim(tenant, newest, newestTime, "newest");
+        insertClaim(tenant, older, olderTime, "older");
+
+        PGSimpleDataSource dataSource = new PGSimpleDataSource();
+        dataSource.setURL(POSTGRES.getJdbcUrl());
+        dataSource.setUser("history_provenance_app");
+        dataSource.setPassword("history-provenance-password");
+        JdbcHistoricalClaimQueryReadUnitOfWork unitOfWork = new JdbcHistoricalClaimQueryReadUnitOfWork(dataSource);
+        var firstPage = unitOfWork.execute(tenant, session -> {
+            long watermark = session.highWaterMark();
+            var hits = session.search(new tech.kayys.numou.history.source.spi.HistoricalClaimQuery(
+                    null, null, null, null, null, null, null, null, 1), watermark);
+            assertEquals(2, hits.size(), "fetches one look-ahead row");
+            return new tech.kayys.numou.history.source.spi.HistoricalClaimQuery.Cursor(
+                    hits.get(0).revision().recordedAt(), hits.get(0).claim().id().value(), watermark);
+        });
+        assertEquals(newest, firstPage.claimId());
+
+        // This row sorts between the two original rows by recorded_at, but commits after page one.
+        insertClaim(tenant, late, lateTime, "late-arrival");
+
+        var secondPage = unitOfWork.execute(tenant, session ->
+                session.search(new tech.kayys.numou.history.source.spi.HistoricalClaimQuery(
+                        null, null, null, null, null, null, null, firstPage, 1),
+                        firstPage.snapshotSequence()));
+
+        assertEquals(1, secondPage.size());
+        assertEquals(older, secondPage.get(0).claim().id().value());
+    }
+
+    private static void insertClaim(UUID tenant, UUID claimId, Instant recordedAt, String subjectId)
+            throws Exception {
+        try (var writer = DriverManager.getConnection(
+                POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
+             var claim = writer.prepareStatement("""
+                insert into historical_claim(tenant_id,claim_id,subject_kind,subject_id,statement,created_at,revision)
+                values (?,?, 'PERSON', ?, ?, ?, 1)
+                """)) {
+            claim.setObject(1, tenant);
+            claim.setObject(2, claimId);
+            claim.setString(3, subjectId);
+            claim.setString(4, "Statement " + subjectId);
+            claim.setTimestamp(5, java.sql.Timestamp.from(recordedAt));
+            claim.executeUpdate();
+        }
+    }
 }
