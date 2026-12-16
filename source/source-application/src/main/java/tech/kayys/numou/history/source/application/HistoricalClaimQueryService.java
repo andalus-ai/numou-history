@@ -38,7 +38,7 @@ public final class HistoricalClaimQueryService {
         HistoricalClaimQuery effective = new HistoricalClaimQuery(
                 query.text(), query.subjectKind(), query.subjectId(), query.predicateCode(),
                 query.status(), query.recordedAtOrBefore(), query.validAt(), cursor, query.limit());
-        HistoricalClaimQueryPage page = search(effective);
+        HistoricalClaimQueryPage page = search(tenant, effective);
         String nextToken = page.nextCursor() == null ? null : codec.encode(tenant, query, page.nextCursor());
         return new HistoricalClaimQueryTokenPage(page.items(), nextToken);
     }
@@ -46,6 +46,10 @@ public final class HistoricalClaimQueryService {
     public HistoricalClaimQueryPage search(HistoricalClaimQuery query) {
         Objects.requireNonNull(query, "query");
         UUID tenant = Objects.requireNonNull(tenantContext.requireTenantId(), "trusted tenant context");
+        return search(tenant, query);
+    }
+
+    private HistoricalClaimQueryPage search(UUID tenant, HistoricalClaimQuery query) {
         authorization.requireCanSearchClaims(tenant);
         return readUnitOfWork.execute(tenant, session -> {
             long snapshotSequence = query.after() == null
