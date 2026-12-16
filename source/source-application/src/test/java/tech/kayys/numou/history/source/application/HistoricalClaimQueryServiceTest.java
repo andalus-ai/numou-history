@@ -11,38 +11,32 @@ import java.util.function.Function;
 import static org.junit.jupiter.api.Assertions.*;
 
 class HistoricalClaimQueryServiceTest {
-    @Test void searchUsesTrustedTenantAndAuthorizesClaimAndSourcesInsideSnapshot() {
+    @Test void searchUsesTrustedTenantAndAuthorizesClaimInsideSnapshot() {
         UUID tenant = UUID.randomUUID();
         HistoricalClaimQueryHit hit = hit(UUID.randomUUID(), Instant.parse("2026-01-01T00:00:00Z"));
-        AtomicInteger searchAuthorizations = new AtomicInteger();
-        AtomicInteger claimAuthorizations = new AtomicInteger();
-        AtomicInteger snapshotExecutions = new AtomicInteger();
-        HistoricalClaimQueryAuthorizationPort authorization = new HistoricalClaimQueryAuthorizationPort() {
-            public void requireCanSearchClaims(UUID tenantId) {
-                assertEquals(tenant, tenantId); searchAuthorizations.incrementAndGet();
-            }
-            public void requireCanReadClaim(UUID tenantId, HistoricalClaimId claimId) {
-                assertEquals(tenant, tenantId); assertEquals(hit.claim().id(), claimId);
-                claimAuthorizations.incrementAndGet();
-            }
-            public void requireCanReadSource(UUID tenantId, HistoricalSourceId sourceId) {}
-        };
-        HistoricalClaimQueryReadUnitOfWork uow = unitOfWork(session -> {
-            snapshotExecutions.incrementAndGet();
-            return List.of(hit);
-        });
-        HistoricalClaimQueryService service = new HistoricalClaimQueryService(uow, () -> tenant, authorization);
+        AtomicInteger searchAuth = new AtomicInteger();
+        AtomicInteger claimAuth = new AtomicInteger();
+        AtomicInteger transactions = new AtomicInteger();
+        HistoricalClaimQueryReadUnitOfWork uow = unitOfWork(List.of(hit), List.of(), transactions);
+        HistoricalClaimQueryService service = new HistoricalClaimQueryService(uow, () -> tenant,
+                new HistoricalClaimQueryAuthorizationPort() {
+                    public void requireCanSearchClaims(UUID id) { assertEquals(tenant, id); searchAuth.incrementAndGet(); }
+                    public void requireCanReadClaim(UUID id, HistoricalClaimId claimId) {
+                        assertEquals(tenant, id); assertEquals(hit.claim().id(), claimId); claimAuth.incrementAndGet();
+                    }
+                    public void requireCanReadSource(UUID id, HistoricalSourceId sourceId) {}
+                });
 
         HistoricalClaimQueryPage page = service.search(query(10));
 
         assertEquals(List.of(hit), page.items());
         assertNull(page.nextCursor());
-        assertEquals(1, searchAuthorizations.get());
-        assertEquals(1, claimAuthorizations.get());
-        assertEquals(1, snapshotExecutions.get());
+        assertEquals(1, searchAuth.get());
+        assertEquals(1, claimAuth.get());
+        assertEquals(1, transactions.get());
     }
 
-    @Test void provenanceIsHydratedAndSourceVisibilityIsAuthorizedWithinSameSnapshot() {
+    @Test void provenanceIsHydratedAndSourceVisibilityIsAuthorized() {
         UUID tenant = UUID.randomUUID();
         HistoricalClaimQueryHit hit = hit(UUID.randomUUID(), Instant.parse("2026-01-01T00:00:00Z"));
         HistoricalSourceId sourceId = new HistoricalSourceId(UUID.randomUUID());
@@ -54,15 +48,12 @@ class HistoricalClaimQueryServiceTest {
                 EvidenceRelation.SUPPORTS, EvidenceLocatorType.PAGE, "12", "Relevant passage", sourceTime);
         HistoricalClaimEvidenceProvenance provenance = new HistoricalClaimEvidenceProvenance(evidence, source, null);
         AtomicInteger sourceReads = new AtomicInteger();
-        HistoricalClaimQueryReadUnitOfWork uow = unitOfWork(session -> {
-            assertEquals(List.of(hit), session.search(query(10)));
-            return session.findEvidenceProvenance(hit.claim().id(), hit.revision().revision(), 101);
-        }, List.of(hit), List.of(provenance));
-        HistoricalClaimQueryService service = new HistoricalClaimQueryService(uow, () -> tenant,
+        HistoricalClaimQueryService service = new HistoricalClaimQueryService(
+                unitOfWork(List.of(hit), List.of(provenance), new AtomicInteger()), () -> tenant,
                 new HistoricalClaimQueryAuthorizationPort() {
-                    public void requireCanSearchClaims(UUID tenantId) {}
-                    public void requireCanReadClaim(UUID tenantId, HistoricalClaimId claimId) {}
-                    public void requireCanReadSource(UUID tenantId, HistoricalSourceId actual) {
+                    public void requireCanSearchClaims(UUID id) {}
+                    public void requireCanReadClaim(UUID id, HistoricalClaimId claimId) {}
+                    public void requireCanReadSource(UUID id, HistoricalSourceId actual) {
                         assertEquals(sourceId, actual); sourceReads.incrementAndGet();
                     }
                 });
@@ -85,11 +76,11 @@ class HistoricalClaimQueryServiceTest {
                 EvidenceRelation.SUPPORTS, EvidenceLocatorType.PAGE, "1", "Excerpt", now);
         HistoricalClaimEvidenceProvenance provenance = new HistoricalClaimEvidenceProvenance(evidence, source, null);
         HistoricalClaimQueryService service = new HistoricalClaimQueryService(
-                unitOfWork(session -> List.of(hit), List.of(hit), List.of(provenance)), () -> tenant,
+                unitOfWork(List.of(hit), List.of(provenance), new AtomicInteger()), () -> tenant,
                 new HistoricalClaimQueryAuthorizationPort() {
-                    public void requireCanSearchClaims(UUID tenantId) {}
-                    public void requireCanReadClaim(UUID tenantId, HistoricalClaimId claimId) {}
-                    public void requireCanReadSource(UUID tenantId, HistoricalSourceId id) {
+                    public void requireCanSearchClaims(UUID id) {}
+                    public void requireCanReadClaim(UUID id, HistoricalClaimId claimId) {}
+                    public void requireCanReadSource(UUID id, HistoricalSourceId id2) {
                         throw new SecurityException("source access denied");
                     }
                 });
@@ -110,8 +101,7 @@ class HistoricalClaimQueryServiceTest {
         HistoricalClaimQueryHit first = hit(UUID.randomUUID(), time);
         HistoricalClaimQueryHit second = hit(UUID.randomUUID(), time.minusSeconds(1));
         HistoricalClaimQueryService service = new HistoricalClaimQueryService(
-                unitOfWork(session -> List.of(first, second), List.of(first, second), List.of()),
-                () -> tenant, allowAll());
+                unitOfWork(List.of(first, second), List.of(), new AtomicInteger()), () -> tenant, allowAll());
 
         HistoricalClaimQueryPage page = service.search(query(1));
 
@@ -119,38 +109,31 @@ class HistoricalClaimQueryServiceTest {
         assertEquals(new HistoricalClaimQuery.Cursor(time, first.claim().id().value()), page.nextCursor());
     }
 
-    private static HistoricalClaimQueryAuthorizationPort allowAll() {
-        return new HistoricalClaimQueryAuthorizationPort() {
-            public void requireCanSearchClaims(UUID tenantId) {}
-            public void requireCanReadClaim(UUID tenantId, HistoricalClaimId claimId) {}
-            public void requireCanReadSource(UUID tenantId, HistoricalSourceId sourceId) {}
-        };
-    }
-
-    private static <T> HistoricalClaimQueryReadUnitOfWork unitOfWork(Function<HistoricalClaimQueryReadUnitOfWork.Session, T> work) {
-        return unitOfWork(work, List.of(), List.of());
-    }
-
-    private static <T> HistoricalClaimQueryReadUnitOfWork unitOfWork(
-            Function<HistoricalClaimQueryReadUnitOfWork.Session, T> work,
-            List<HistoricalClaimQueryHit> hits,
-            List<HistoricalClaimEvidenceProvenance> provenance) {
+    private static HistoricalClaimQueryReadUnitOfWork unitOfWork(
+            List<HistoricalClaimQueryHit> hits, List<HistoricalClaimEvidenceProvenance> provenance,
+            AtomicInteger executions) {
         return new HistoricalClaimQueryReadUnitOfWork() {
-            @Override public <R> R execute(UUID tenantId, Function<Session, R> callback) {
+            @Override public <T> T execute(UUID tenantId, Function<Session, T> callback) {
+                executions.incrementAndGet();
                 return callback.apply(new Session() {
                     @Override public List<HistoricalClaimQueryHit> search(HistoricalClaimQuery query) {
-                        return hits.isEmpty() ? castHits(work.apply(this)) : hits;
+                        return hits;
                     }
                     @Override public List<HistoricalClaimEvidenceProvenance> findEvidenceProvenance(
                             HistoricalClaimId claimId, long revision, int limit) {
+                        assertEquals(101, limit);
                         return provenance;
                     }
                 });
             }
-            @SuppressWarnings("unchecked")
-            private List<HistoricalClaimQueryHit> castHits(T value) {
-                return (List<HistoricalClaimQueryHit>) value;
-            }
+        };
+    }
+
+    private static HistoricalClaimQueryAuthorizationPort allowAll() {
+        return new HistoricalClaimQueryAuthorizationPort() {
+            public void requireCanSearchClaims(UUID id) {}
+            public void requireCanReadClaim(UUID id, HistoricalClaimId claimId) {}
+            public void requireCanReadSource(UUID id, HistoricalSourceId sourceId) {}
         };
     }
 
