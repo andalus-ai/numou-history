@@ -59,4 +59,5 @@
 - Root reactor: `mvn -B -ntp -f pom.xml verify`.
 - Standalone source reactor: install chronology first with `mvn -B -ntp -f chronology/pom.xml install`, then `mvn -B -ntp -f source/pom.xml verify`.
 - Do not report PostgreSQL or Neo4j integration tests as passed when Testcontainers skipped because Docker is unavailable.
+- CI integration-test classes must not use `disabledWithoutDocker=true`; require Docker explicitly in the workflow and fail the build if Testcontainers cannot connect, rather than silently skipping database coverage.
 - Update README and architecture contracts when a milestone changes public domain semantics.
