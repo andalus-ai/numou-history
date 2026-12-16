@@ -55,7 +55,7 @@ public final class JdbcHistoricalClaimProvenanceRepository implements Historical
                 statement.setInt(4, limit);
                 try (ResultSet rs = statement.executeQuery()) {
                     List<HistoricalClaimEvidenceProvenance> result = new ArrayList<>();
-                    while (rs.next()) result.add(map(rs));
+                    while (rs.next()) result.add(map(rs, claimRevision));
                     connection.commit();
                     return List.copyOf(result);
                 }
@@ -68,7 +68,7 @@ public final class JdbcHistoricalClaimProvenanceRepository implements Historical
         }
     }
 
-    private static HistoricalClaimEvidenceProvenance map(ResultSet rs) throws SQLException {
+    private static HistoricalClaimEvidenceProvenance map(ResultSet rs, long claimRevision) throws SQLException {
         UUID evidenceId = rs.getObject(1, UUID.class);
         HistoricalClaimId claimId = new HistoricalClaimId(rs.getObject(2, UUID.class));
         HistoricalSourceId sourceId = new HistoricalSourceId(rs.getObject(3, UUID.class));
@@ -85,7 +85,7 @@ public final class JdbcHistoricalClaimProvenanceRepository implements Historical
         if (reviewId != null) {
             review = new ClaimEvidenceReview(reviewId, evidenceId, claimId,
                     // The lateral join is scoped to the selected revision.
-                    rs.getLong(22 + 1000), EvidenceReviewDecision.valueOf(rs.getString(22)),
+                    claimRevision, EvidenceReviewDecision.valueOf(rs.getString(22)),
                     rs.getString(23), rs.getString(24), rs.getTimestamp(25).toInstant());
         }
         return new HistoricalClaimEvidenceProvenance(evidence, source, review);
