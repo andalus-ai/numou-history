@@ -23,7 +23,7 @@ CREATE UNIQUE INDEX historical_claim_revision_record_sequence_idx
     ON historical_claim_revision (tenant_id, record_sequence);
 
 CREATE FUNCTION numou_history_assign_claim_record_sequence()
-RETURNS trigger LANGUAGE plpgsql AS $$
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $
 BEGIN
     PERFORM pg_advisory_xact_lock(hashtextextended(NEW.tenant_id::text, 741903));
     NEW.record_sequence := nextval('historical_claim_revision_record_sequence_seq');
