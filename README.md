@@ -24,6 +24,7 @@ The `entities` module reuses the shared `numou-geo-domain` artifact from [numou-
 - **M16 — Authorized claim query:** tenant-authorized search supports subject, predicate, status, narrative text, record-time snapshots, and calendar-explicit day-precision valid-time filters. PostgreSQL selects the exact immutable claim revision and predicate assertion; bounded keyset pagination uses a stable record-time/claim identity cursor. Query results are not graph-completeness claims.
 - **M17 — Revision-pinned evidence provenance:** historical claim query results can hydrate each evidence link with the exact immutable source edition it cites and the latest editorial review for the selected claim revision. Claim and source visibility are independently authorized; evidence hydration is bounded and PostgreSQL-authoritative.
 - **M18 — Atomic query snapshots:** claim selection, evidence hydration, exact source-edition resolution, and review selection run in one tenant-scoped PostgreSQL REPEATABLE READ transaction. Claim/source authorization is evaluated before the page is returned; failures roll back the read unit of work.
+- **M19 — Stable multi-page query snapshots:** keyset cursors carry a per-tenant commit-ordered revision watermark. Subsequent pages exclude claims/revisions committed after the first page, even when their record timestamps are backdated.
 
 ## Architecture
 
