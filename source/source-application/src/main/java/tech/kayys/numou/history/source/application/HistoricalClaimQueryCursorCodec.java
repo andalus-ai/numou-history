@@ -33,7 +33,7 @@ public final class HistoricalClaimQueryCursorCodec {
         this.keys = Objects.requireNonNull(keys, "keys");
         this.clock = Objects.requireNonNull(clock, "clock");
         this.lifetime = Objects.requireNonNull(lifetime, "lifetime");
-        if (lifetime.isNegative() || lifetime.isZero() || lifetime.compareTo(Duration.ofDays(7)) > 0)
+        if (lifetime.compareTo(Duration.ofSeconds(1)) < 0 || lifetime.compareTo(Duration.ofDays(7)) > 0)
             throw new IllegalArgumentException("cursor lifetime must be between 1 second and 7 days");
     }
 
@@ -80,6 +80,8 @@ public final class HistoricalClaimQueryCursorCodec {
         final byte[] all;
         try {
             all = Base64.getUrlDecoder().decode(token);
+            if (!Base64.getUrlEncoder().withoutPadding().encodeToString(all).equals(token))
+                throw invalid("non-canonical cursor encoding");
         } catch (IllegalArgumentException malformed) {
             throw invalid("malformed cursor");
         }
@@ -103,7 +105,8 @@ public final class HistoricalClaimQueryCursorCodec {
             long snapshot = in.readLong();
             long issued = in.readLong();
             long expires = in.readLong();
-            if (in.available() != 0 || snapshot < 1 || expires <= issued) throw invalid("invalid cursor payload");
+            if (in.available() != 0 || snapshot < 1 || expires <= issued
+                    || expires - issued > lifetime.getSeconds()) throw invalid("invalid cursor payload");
             Instant now = clock.instant();
             if (issued > now.plusSeconds(FUTURE_CLOCK_SKEW_SECONDS).getEpochSecond()) throw invalid("cursor issued in the future");
             if (now.getEpochSecond() >= expires) throw invalid("cursor expired");
