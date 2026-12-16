@@ -37,6 +37,7 @@
 - Resolve every claim evidence link to the exact immutable source revision pinned by `source_revision`; never substitute the source's current revision.
 - Bind the latest evidence review to the selected immutable claim revision, using database review sequence rather than caller timestamps for ordering.
 - Execute claim selection and provenance hydration through one tenant-scoped PostgreSQL REPEATABLE READ unit of work; do not open separate connections for the two halves of a query page.
+- Multi-page historical queries must pin the first page's per-tenant commit-ordered revision watermark in the continuation cursor. Never rely on caller timestamps alone to exclude rows committed after page one.
 - Keep claim and source authorization checks inside the read-unit-of-work callback, before returning any page; roll back and fail closed on denial or provenance overflow.
 - Treat the read session as callback-scoped; never retain it or use it after the transaction completes.
 - Authorize both claim visibility and each cited source's visibility before returning excerpts or source metadata.
