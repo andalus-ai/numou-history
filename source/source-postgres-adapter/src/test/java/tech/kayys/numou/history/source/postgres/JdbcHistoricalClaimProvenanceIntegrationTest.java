@@ -167,8 +167,9 @@ class JdbcHistoricalClaimProvenanceIntegrationTest {
         JdbcHistoricalClaimQueryReadUnitOfWork unitOfWork = new JdbcHistoricalClaimQueryReadUnitOfWork(dataSource);
 
         List<ClaimEvidenceReview> reviews = unitOfWork.execute(tenant, session -> {
+            long watermark = session.highWaterMark();
             var hits = session.search(new tech.kayys.numou.history.source.spi.HistoricalClaimQuery(
-                    null, null, null, null, null, null, null, null, 10));
+                    null, null, null, null, null, null, null, null, 10), watermark);
             assertEquals(1, hits.size());
             assertEquals(claimId, hits.get(0).claim().id().value());
 
