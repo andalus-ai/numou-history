@@ -27,7 +27,10 @@ public final class HistoricalClaimQueryService {
         UUID tenant = Objects.requireNonNull(tenantContext.requireTenantId(), "trusted tenant context");
         authorization.requireCanSearchClaims(tenant);
         return readUnitOfWork.execute(tenant, session -> {
-            List<HistoricalClaimQueryHit> fetched = List.copyOf(session.search(query));
+            long snapshotSequence = query.after() == null
+                    ? session.highWaterMark()
+                    : query.after().snapshotSequence();
+            List<HistoricalClaimQueryHit> fetched = List.copyOf(session.search(query, snapshotSequence));
             if (fetched.size() > query.limit() + 1)
                 throw new IllegalStateException("query repository exceeded the bounded page contract");
             boolean hasMore = fetched.size() > query.limit();
@@ -47,7 +50,7 @@ public final class HistoricalClaimQueryService {
             }
             HistoricalClaimQuery.Cursor next = hasMore && !visible.isEmpty()
                     ? new HistoricalClaimQuery.Cursor(visible.get(visible.size() - 1).revision().recordedAt(),
-                            visible.get(visible.size() - 1).claim().id().value())
+                            visible.get(visible.size() - 1).claim().id().value(), snapshotSequence)
                     : null;
             return new HistoricalClaimQueryPage(hydrated, next);
         });

@@ -13,7 +13,9 @@ public interface HistoricalClaimQueryReadUnitOfWork {
     <T> T execute(UUID tenantId, Function<Session, T> work);
 
     interface Session {
-        List<HistoricalClaimQueryHit> search(HistoricalClaimQuery query);
+        /** Highest committed record sequence visible for this tenant in this transaction snapshot. */
+        long highWaterMark();
+        List<HistoricalClaimQueryHit> search(HistoricalClaimQuery query, long snapshotSequence);
         List<HistoricalClaimEvidenceProvenance> findEvidenceProvenance(
                 HistoricalClaimId claimId, long claimRevision, int limit);
     }

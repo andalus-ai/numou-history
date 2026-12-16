@@ -30,10 +30,15 @@ public record HistoricalClaimQuery(
         if (v.length() > max) throw new IllegalArgumentException(field + " exceeds " + max + " characters");
         return v;
     }
-    public record Cursor(Instant recordedAt, UUID claimId) {
+    /**
+     * Continuation position plus the immutable per-tenant record-sequence watermark
+     * captured by the first page. Reuse the same watermark for every subsequent page.
+     */
+    public record Cursor(Instant recordedAt, UUID claimId, long snapshotSequence) {
         public Cursor {
             Objects.requireNonNull(recordedAt, "recordedAt");
             Objects.requireNonNull(claimId, "claimId");
+            if (snapshotSequence < 1) throw new IllegalArgumentException("snapshotSequence must be positive");
         }
     }
 }

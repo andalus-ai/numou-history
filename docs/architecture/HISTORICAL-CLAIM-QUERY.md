@@ -20,7 +20,7 @@ Record time and historical valid time are independent. A record-time bound does 
 
 ## Pagination
 
-Pages are bounded to 100 claims. The adapter fetches at most one additional row to determine whether another page exists. Ordering is deterministic by selected revision record time descending and claim UUID descending. The opaque-at-API-boundary cursor contains that pair and is applied as a keyset predicate; clients must treat it as an opaque continuation token.
+Pages are bounded to 100 claims. The adapter fetches at most one additional row to determine whether another page exists. Ordering is deterministic by selected revision record time descending and claim UUID descending. The continuation cursor carries that pair plus a tenant-scoped record-sequence watermark captured on the first page. Every subsequent page constrains selected revisions to that same watermark, excluding claims and revisions committed after page one even when their caller-supplied record time sorts behind the cursor. The database allocates this sequence only after acquiring a tenant advisory transaction lock held until commit, ensuring per-tenant allocation order follows commit order. Clients must treat the complete cursor as opaque and preserve it unchanged.
 
 The query uses immutable revision identity, and predicate assertions are joined by exact claim revision. The API returns the selected claim and revision together so callers cannot accidentally treat a current claim head as the historical snapshot selected by the query.
 
