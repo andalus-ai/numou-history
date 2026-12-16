@@ -36,6 +36,9 @@
 
 - Resolve every claim evidence link to the exact immutable source revision pinned by `source_revision`; never substitute the source's current revision.
 - Bind the latest evidence review to the selected immutable claim revision, using database review sequence rather than caller timestamps for ordering.
+- Execute claim selection and provenance hydration through one tenant-scoped PostgreSQL REPEATABLE READ unit of work; do not open separate connections for the two halves of a query page.
+- Keep claim and source authorization checks inside the read-unit-of-work callback, before returning any page; roll back and fail closed on denial or provenance overflow.
+- Treat the read session as callback-scoped; never retain it or use it after the transaction completes.
 - Authorize both claim visibility and each cited source's visibility before returning excerpts or source metadata.
 - Bound evidence hydration independently from claim page size; fail closed rather than silently truncating provenance.
 - Preserve evidence relation, locator type, locator, excerpt, source revision, and review decision as distinct provenance fields.
