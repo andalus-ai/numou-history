@@ -253,4 +253,34 @@ class JdbcHistoricalClaimProvenanceIntegrationTest {
             claim.executeUpdate();
         }
     }
+
+    @Test void snapshotAndSubjectQueryPlansCanUseDedicatedIndexes() throws Exception {
+        try (var c = DriverManager.getConnection(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
+             var statement = c.createStatement()) {
+            statement.execute("SET enable_seqscan = off");
+            try (var plan = statement.executeQuery("""
+                    EXPLAIN (COSTS OFF)
+                    SELECT revision FROM historical_claim_revision
+                     WHERE tenant_id='11111111-1111-1111-1111-111111111111'
+                       AND claim_id='22222222-2222-2222-2222-222222222222'
+                       AND record_sequence <= 900
+                     ORDER BY record_sequence DESC LIMIT 1
+                    """)) {
+                StringBuilder output = new StringBuilder();
+                while (plan.next()) output.append(plan.getString(1)).append('\\n');
+                assertTrue(output.toString().contains("historical_claim_revision_snapshot_lookup_idx"), output.toString());
+            }
+            try (var plan = statement.executeQuery("""
+                    EXPLAIN (COSTS OFF)
+                    SELECT claim_id FROM historical_claim
+                     WHERE tenant_id='11111111-1111-1111-1111-111111111111'
+                       AND subject_kind='PERSON' AND subject_id='person-1'
+                    """)) {
+                StringBuilder output = new StringBuilder();
+                while (plan.next()) output.append(plan.getString(1)).append('\\n');
+                assertTrue(output.toString().contains("historical_claim_subject_lookup_idx"), output.toString());
+            }
+        }
+    }
+
 }

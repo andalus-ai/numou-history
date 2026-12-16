@@ -65,3 +65,5 @@
 - Do not report PostgreSQL or Neo4j integration tests as passed when Testcontainers skipped because Docker is unavailable.
 - CI integration-test classes must not use `disabledWithoutDocker=true`; require Docker explicitly in the workflow and fail the build if Testcontainers cannot connect, rather than silently skipping database coverage.
 - Update README and architecture contracts when a milestone changes public domain semantics.
+
+- Keep historical query hot-path indexes aligned with the actual SQL predicates/order: snapshot-visible revision lookup uses `(tenant_id, claim_id, record_sequence DESC)`; subject filters use `(tenant_id, subject_kind, subject_id, claim_id)`. Reuse existing evidence and review indexes rather than duplicating them. Require EXPLAIN-based integration coverage and production-like cardinality measurements before adding indexes.
