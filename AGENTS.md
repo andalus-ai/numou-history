@@ -36,6 +36,9 @@
 
 - Resolve every claim evidence link to the exact immutable source revision pinned by `source_revision`; never substitute the source's current revision.
 - Bind the latest evidence review to the selected immutable claim revision, using database review sequence rather than caller timestamps for ordering.
+- Execute claim selection and provenance hydration through one tenant-scoped PostgreSQL REPEATABLE READ unit of work; do not open separate connections for the two halves of a query page.
+- Keep claim and source authorization checks inside the read-unit-of-work callback, before returning any page; roll back and fail closed on denial or provenance overflow.
+- Treat the read session as callback-scoped; never retain it or use it after the transaction completes.
 - Authorize both claim visibility and each cited source's visibility before returning excerpts or source metadata.
 - Bound evidence hydration independently from claim page size; fail closed rather than silently truncating provenance.
 - Preserve evidence relation, locator type, locator, excerpt, source revision, and review decision as distinct provenance fields.
@@ -56,4 +59,5 @@
 - Root reactor: `mvn -B -ntp -f pom.xml verify`.
 - Standalone source reactor: install chronology first with `mvn -B -ntp -f chronology/pom.xml install`, then `mvn -B -ntp -f source/pom.xml verify`.
 - Do not report PostgreSQL or Neo4j integration tests as passed when Testcontainers skipped because Docker is unavailable.
+- CI integration-test classes must not use `disabledWithoutDocker=true`; require Docker explicitly in the workflow and fail the build if Testcontainers cannot connect, rather than silently skipping database coverage.
 - Update README and architecture contracts when a milestone changes public domain semantics.

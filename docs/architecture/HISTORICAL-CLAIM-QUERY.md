@@ -32,7 +32,7 @@ For each evidence item, the adapter selects the latest editorial review for the 
 
 The application authorizes the claim and every cited source independently before returning excerpts or source metadata. Evidence hydration has its own 100-item bound; an overflow is an error rather than silent truncation. A review decision is an attributed editorial assessment and must not be represented as objective proof that the claim is true.
 
-The claim search and provenance hydration currently execute as separate tenant-scoped read operations. Consumers should treat the attached evidence/review set as the provenance observed during hydration, not as a cross-query serializable snapshot. A future API requiring a single atomic read snapshot must execute claim selection and provenance hydration in one database transaction.
+The claim search and provenance hydration execute through one tenant-scoped PostgreSQL read transaction at REPEATABLE READ isolation. The transaction-local tenant context is established before the first data query; claim selection, exact source-edition hydration, and review selection therefore share one MVCC snapshot. Claim and source authorization checks run inside the read-unit-of-work callback before a page is returned. If any authorization check or hydration bound fails, the transaction is rolled back and no partial page is returned. The callback-scoped session must not escape the callback. This guarantees database snapshot consistency, but it does not make external authorization systems transactionally consistent with PostgreSQL; hosts must supply authorization decisions with their own freshness semantics.
 
 ## Runtime integration
 

@@ -8,12 +8,14 @@ import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import tech.kayys.numou.history.source.domain.*;
+import tech.kayys.numou.history.source.spi.HistoricalClaimEvidenceProvenance;
 import java.sql.DriverManager;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 
-@Testcontainers(disabledWithoutDocker = true)
+@Testcontainers
 class JdbcHistoricalClaimProvenanceIntegrationTest {
     @Container static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine")
             .withDatabaseName("history_provenance").withUsername("admin").withPassword("admin-password");
@@ -103,5 +105,96 @@ class JdbcHistoricalClaimProvenanceIntegrationTest {
         assertEquals(EvidenceReviewDecision.ACCEPT, provenance.latestReview().decision());
         assertEquals(1, provenance.latestReview().claimRevision());
         assertTrue(repository.findEvidenceProvenance(UUID.randomUUID(), new HistoricalClaimId(claimId), 1, 10).isEmpty());
+    }
+
+    @Test void queryAndProvenanceShareOneRepeatableReadSnapshot() throws Exception {
+        UUID tenant = UUID.randomUUID();
+        UUID sourceId = UUID.randomUUID();
+        UUID claimId = UUID.randomUUID();
+        UUID evidenceId = UUID.randomUUID();
+        Instant now = Instant.parse("2026-01-01T00:00:00Z");
+        try (var writer = DriverManager.getConnection(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword())) {
+            try (var source = writer.prepareStatement("""
+                    insert into historical_source(tenant_id,source_id,current_revision,status,created_at,updated_at)
+                    values (?,?,1,'ACTIVE',?,?)
+                    """)) {
+                source.setObject(1, tenant); source.setObject(2, sourceId);
+                source.setTimestamp(3, java.sql.Timestamp.from(now));
+                source.setTimestamp(4, java.sql.Timestamp.from(now)); source.executeUpdate();
+            }
+            try (var edition = writer.prepareStatement("""
+                    insert into historical_source_revision
+                    (tenant_id,source_id,revision,kind,status,title,canonical_uri,publisher,publication_date_text,
+                     language_tag,created_at,updated_at)
+                    values (?,?,1,'BOOK','ACTIVE','Edition','https://example.org/edition',
+                            'Publisher','1900','en',?,?)
+                    """)) {
+                edition.setObject(1, tenant); edition.setObject(2, sourceId);
+                edition.setTimestamp(3, java.sql.Timestamp.from(now));
+                edition.setTimestamp(4, java.sql.Timestamp.from(now)); edition.executeUpdate();
+            }
+            try (var claim = writer.prepareStatement("""
+                    insert into historical_claim(tenant_id,claim_id,subject_kind,subject_id,statement,created_at,revision)
+                    values (?,?, 'PERSON','person-snapshot','Snapshot claim',?,1)
+                    """)) {
+                claim.setObject(1, tenant); claim.setObject(2, claimId);
+                claim.setTimestamp(3, java.sql.Timestamp.from(now)); claim.executeUpdate();
+            }
+            try (var evidence = writer.prepareStatement("""
+                    insert into historical_claim_evidence
+                    (tenant_id,evidence_id,claim_id,source_id,source_revision,relation,locator_type,locator,excerpt,recorded_at)
+                    values (?,?,?, ?,1,'SUPPORTS','PAGE','7','Snapshot excerpt',?)
+                    """)) {
+                evidence.setObject(1, tenant); evidence.setObject(2, evidenceId);
+                evidence.setObject(3, claimId); evidence.setObject(4, sourceId);
+                evidence.setTimestamp(5, java.sql.Timestamp.from(now)); evidence.executeUpdate();
+            }
+            try (var review = writer.prepareStatement("""
+                    insert into historical_claim_evidence_review
+                    (tenant_id,review_id,evidence_id,claim_id,claim_revision,decision,rationale,reviewer_ref,reviewed_at)
+                    values (?,?,?,?,1,'ACCEPT','Initial review','editor:initial',?)
+                    """)) {
+                review.setObject(1, tenant); review.setObject(2, UUID.randomUUID());
+                review.setObject(3, evidenceId); review.setObject(4, claimId);
+                review.setTimestamp(5, java.sql.Timestamp.from(now)); review.executeUpdate();
+            }
+        }
+
+        PGSimpleDataSource dataSource = new PGSimpleDataSource();
+        dataSource.setURL(POSTGRES.getJdbcUrl());
+        dataSource.setUser("history_provenance_app");
+        dataSource.setPassword("history-provenance-password");
+        JdbcHistoricalClaimQueryReadUnitOfWork unitOfWork = new JdbcHistoricalClaimQueryReadUnitOfWork(dataSource);
+
+        List<ClaimEvidenceReview> reviews = unitOfWork.execute(tenant, session -> {
+            var hits = session.search(new tech.kayys.numou.history.source.spi.HistoricalClaimQuery(
+                    null, null, null, null, null, null, null, null, 10));
+            assertEquals(1, hits.size());
+            assertEquals(claimId, hits.get(0).claim().id().value());
+
+            // A concurrent committed review is newer, but invisible to this transaction's snapshot.
+            try (var writer = DriverManager.getConnection(
+                    POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
+                 var review = writer.prepareStatement("""
+                    insert into historical_claim_evidence_review
+                    (tenant_id,review_id,evidence_id,claim_id,claim_revision,decision,rationale,reviewer_ref,reviewed_at)
+                    values (?,?,?,?,1,'REJECT','Concurrent review','editor:concurrent',?)
+                    """)) {
+                review.setObject(1, tenant); review.setObject(2, UUID.randomUUID());
+                review.setObject(3, evidenceId); review.setObject(4, claimId);
+                review.setTimestamp(5, java.sql.Timestamp.from(now.plusSeconds(30)));
+                review.executeUpdate();
+            } catch (java.sql.SQLException failure) {
+                throw new IllegalStateException("Could not insert concurrent review fixture", failure);
+            }
+
+            return session.findEvidenceProvenance(new HistoricalClaimId(claimId), 1, 10)
+                    .stream().map(HistoricalClaimEvidenceProvenance::latestReview).toList();
+        });
+
+        assertEquals(1, reviews.size());
+        assertEquals(EvidenceReviewDecision.ACCEPT, reviews.get(0).decision());
+        var afterCommit = repository.findEvidenceProvenance(tenant, new HistoricalClaimId(claimId), 1, 10);
+        assertEquals(EvidenceReviewDecision.REJECT, afterCommit.get(0).latestReview().decision());
     }
 }

@@ -32,6 +32,8 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: maven
+      - name: Require Docker for PostgreSQL integration tests
+        run: docker info
       - name: Verify source reactor and PostgreSQL integration tests
         run: |
           mvn -B -ntp -f chronology/pom.xml install
