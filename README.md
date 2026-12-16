@@ -60,3 +60,8 @@ Cross-module invariants for temporal semantics, evidence-backed claims, immutabl
 ### Secure historical query continuation (M20)
 
 The application exposes `searchWithToken` for transport-facing pagination. Clients preserve the opaque, versioned HMAC-SHA-256 continuation token unchanged; the codec binds it to trusted tenant identity, a SHA-256 fingerprint of the normalized filters and page size, the key ID, the record-time/claim keyset position, the commit-ordered snapshot watermark, and an expiry. Configure a host-managed key provider with at least 256-bit secrets. During rotation, retain previous verification keys for no longer than the configured maximum token lifetime. Never log tokens or accept tenant identity from a token.
+
+
+### M21 query hot-path indexes
+
+The PostgreSQL query adapter selects the latest snapshot-visible claim revision by the per-tenant commit sequence, not by rescanning revision order. Migration V17 adds `(tenant_id, claim_id, record_sequence DESC)` for that bounded lookup and `(tenant_id, subject_kind, subject_id, claim_id)` for subject-filtered discovery. Existing indexes already cover claim-evidence hydration and latest review lookup; do not add duplicate indexes for those paths. The PostgreSQL integration suite checks that the planner can use both new indexes. Validate with representative tenant cardinalities and `EXPLAIN (ANALYZE, BUFFERS)` before adding further indexes; avoid indexing free-text `ILIKE '%term%'` without a separately designed text-search contract.

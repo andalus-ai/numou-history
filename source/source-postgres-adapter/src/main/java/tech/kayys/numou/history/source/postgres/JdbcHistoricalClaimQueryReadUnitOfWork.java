@@ -100,7 +100,7 @@ public final class JdbcHistoricalClaimQueryReadUnitOfWork implements HistoricalC
                 args.add(Timestamp.from(query.recordedAtOrBefore()));
             }
             sql.append("""
-                       order by x.revision desc
+                       order by x.record_sequence desc
                        limit 1
                   ) r on true
                  where c.tenant_id=?
