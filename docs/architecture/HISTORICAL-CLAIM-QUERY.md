@@ -24,6 +24,16 @@ Pages are bounded to 100 claims. The adapter fetches at most one additional row 
 
 The query uses immutable revision identity, and predicate assertions are joined by exact claim revision. The API returns the selected claim and revision together so callers cannot accidentally treat a current claim head as the historical snapshot selected by the query.
 
+## Evidence provenance
+
+Each query hit may include a bounded evidence list. Every evidence row is joined to `historical_source_revision` using the evidence row's exact `source_revision`; it must never be resolved through the mutable `historical_source.current_revision` pointer. The returned source metadata therefore describes the edition actually cited, even when the catalog has since been revised.
+
+For each evidence item, the adapter selects the latest editorial review for the query's selected claim revision using the database-assigned `review_sequence`. Review timestamps are descriptive metadata, not an ordering primitive. Evidence without a review for that revision remains visible with no review decision; absence of a review is not an implicit rejection.
+
+The application authorizes the claim and every cited source independently before returning excerpts or source metadata. Evidence hydration has its own 100-item bound; an overflow is an error rather than silent truncation. A review decision is an attributed editorial assessment and must not be represented as objective proof that the claim is true.
+
+The claim search and provenance hydration currently execute as separate tenant-scoped read operations. Consumers should treat the attached evidence/review set as the provenance observed during hydration, not as a cross-query serializable snapshot. A future API requiring a single atomic read snapshot must execute claim selection and provenance hydration in one database transaction.
+
 ## Runtime integration
 
 The application and SPI remain framework-neutral. A deployment may expose this service through an optional runtime adapter (including Quarkus 4), but HTTP transport, authentication integration, serialization, health checks, and telemetry belong outside the domain and persistence contracts.
