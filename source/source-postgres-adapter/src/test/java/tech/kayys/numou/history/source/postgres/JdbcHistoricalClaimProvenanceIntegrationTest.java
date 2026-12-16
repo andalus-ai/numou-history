@@ -184,6 +184,8 @@ class JdbcHistoricalClaimProvenanceIntegrationTest {
                 review.setObject(3, evidenceId); review.setObject(4, claimId);
                 review.setTimestamp(5, java.sql.Timestamp.from(now.plusSeconds(30)));
                 review.executeUpdate();
+            } catch (java.sql.SQLException failure) {
+                throw new IllegalStateException("Could not insert concurrent review fixture", failure);
             }
 
             return session.findEvidenceProvenance(new HistoricalClaimId(claimId), 1, 10)
