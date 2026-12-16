@@ -66,8 +66,23 @@ public final class JdbcHistoricalClaimQueryReadUnitOfWork implements HistoricalC
         }
 
         @Override
-        public List<HistoricalClaimQueryHit> search(HistoricalClaimQuery query) {
+        public long highWaterMark() {
+            try (PreparedStatement statement = connection.prepareStatement(
+                    "select coalesce(max(record_sequence), 0) from historical_claim_revision where tenant_id=?")) {
+                statement.setObject(1, tenantId);
+                try (ResultSet rs = statement.executeQuery()) {
+                    if (!rs.next()) throw new IllegalStateException("Could not read claim query snapshot watermark");
+                    return rs.getLong(1);
+                }
+            } catch (SQLException failure) {
+                throw new IllegalStateException("Historical claim snapshot watermark lookup failed", failure);
+            }
+        }
+
+        @Override
+        public List<HistoricalClaimQueryHit> search(HistoricalClaimQuery query, long snapshotSequence) {
             Objects.requireNonNull(query, "query");
+            if (snapshotSequence < 1) return List.of();
             StringBuilder sql = new StringBuilder("""
                 select c.claim_id,c.subject_kind,c.subject_id,c.created_at,
                        r.revision,r.statement,r.status,r.change_reason,r.actor_ref,r.recorded_at,r.superseded_by_claim_id
@@ -76,8 +91,10 @@ public final class JdbcHistoricalClaimQueryReadUnitOfWork implements HistoricalC
                       select x.claim_id,x.revision,x.statement,x.status,x.change_reason,x.actor_ref,x.recorded_at,x.superseded_by_claim_id
                         from historical_claim_revision x
                        where x.tenant_id=c.tenant_id and x.claim_id=c.claim_id
+                         and x.record_sequence <= ?
                 """);
             List<Object> args = new ArrayList<>();
+            args.add(snapshotSequence);
             if (query.recordedAtOrBefore() != null) {
                 sql.append(" and x.recorded_at <= ?");
                 args.add(Timestamp.from(query.recordedAtOrBefore()));
