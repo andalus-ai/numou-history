@@ -38,6 +38,14 @@ jobs:
       - name: Checkout History
         uses: actions/checkout@v4
 
+      - name: Checkout Numou Maven parent and BOM
+        uses: actions/checkout@v4
+        with:
+          repository: andalus-ai/numu
+          ref: b1c70122e5adfe281a657cc291d4ade7e20c5764
+          path: .external/numu
+          persist-credentials: false
+
       - name: Checkout Geo domain dependency
         uses: actions/checkout@v4
         with:
@@ -52,9 +60,11 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: maven
-          server-id: numou-github-packages
-          server-username: GITHUB_ACTOR
-          server-password: GITHUB_TOKEN
+
+      - name: Install shared Numou Maven parent and BOM
+        run: |
+          mvn -B -ntp -f .external/numu/core/parent/pom.xml install
+          mvn -B -ntp -f .external/numu/core/bom/pom.xml install
 
       - name: Install shared Geo domain artifact
         working-directory: .external/numou-geo
