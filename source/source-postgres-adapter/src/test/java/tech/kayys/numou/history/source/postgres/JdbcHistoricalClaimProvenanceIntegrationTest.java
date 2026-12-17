@@ -189,7 +189,7 @@ class JdbcHistoricalClaimProvenanceIntegrationTest {
                 throw new IllegalStateException("Could not insert concurrent review fixture", failure);
             }
 
-            return session.findEvidenceProvenance(new HistoricalClaimId(claimId), 1, 10)
+            return session.findEvidenceProvenance(hits, 10).get(new HistoricalClaimId(claimId))
                     .stream().map(HistoricalClaimEvidenceProvenance::latestReview).toList();
         });
 
