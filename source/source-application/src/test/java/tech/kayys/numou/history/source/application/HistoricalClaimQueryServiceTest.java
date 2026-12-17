@@ -88,6 +88,37 @@ class HistoricalClaimQueryServiceTest {
         assertThrows(SecurityException.class, () -> service.search(query(10)));
     }
 
+    @Test void pageHydratesAllClaimsWithOneBatchCall() {
+        UUID tenant = UUID.randomUUID();
+        Instant time = Instant.parse("2026-01-01T00:00:00Z");
+        HistoricalClaimQueryHit first = hit(UUID.randomUUID(), time);
+        HistoricalClaimQueryHit second = hit(UUID.randomUUID(), time.minusSeconds(1));
+        AtomicInteger batchCalls = new AtomicInteger();
+        HistoricalClaimQueryReadUnitOfWork uow = new HistoricalClaimQueryReadUnitOfWork() {
+            @Override public <T> T execute(UUID tenantId, Function<Session, T> callback) {
+                return callback.apply(new Session() {
+                    @Override public long highWaterMark() { return 900; }
+                    @Override public List<HistoricalClaimQueryHit> search(HistoricalClaimQuery q, long watermark) {
+                        return List.of(first, second);
+                    }
+                    @Override public java.util.Map<HistoricalClaimId, List<HistoricalClaimEvidenceProvenance>>
+                            findEvidenceProvenance(List<HistoricalClaimQueryHit> selected, int limit) {
+                        batchCalls.incrementAndGet();
+                        assertEquals(List.of(first, second), selected);
+                        assertEquals(101, limit);
+                        return java.util.Map.of();
+                    }
+                });
+            }
+        };
+        HistoricalClaimQueryService service = new HistoricalClaimQueryService(uow, () -> tenant, allowAll());
+
+        HistoricalClaimQueryPage page = service.search(query(10));
+
+        assertEquals(2, page.items().size());
+        assertEquals(1, batchCalls.get());
+    }
+
     @Test void queryRejectsUnboundedPageSizesAndInvalidPredicateCodes() {
         assertThrows(IllegalArgumentException.class,
                 () -> new HistoricalClaimQuery(null, null, null, null, null, null, null, null, 101));
