@@ -23,6 +23,9 @@ jobs:
   source-verify:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      DOCKER_HOST: unix:///var/run/docker.sock
+      TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE: /var/run/docker.sock
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -33,7 +36,9 @@ jobs:
           java-version: "21"
           cache: maven
       - name: Require Docker for PostgreSQL integration tests
-        run: docker info
+        run: |
+          test -S /var/run/docker.sock
+          docker info
       - name: Verify source reactor and PostgreSQL integration tests
         run: |
           mvn -B -ntp -f chronology/pom.xml install

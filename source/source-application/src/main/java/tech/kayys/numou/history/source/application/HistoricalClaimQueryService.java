@@ -3,8 +3,11 @@ package tech.kayys.numou.history.source.application;
 import tech.kayys.numou.history.source.domain.HistoricalClaimId;
 import tech.kayys.numou.history.source.spi.*;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 
 /** Authorization-aware historical claim discovery over one consistent persistence snapshot. */
@@ -60,17 +63,28 @@ public final class HistoricalClaimQueryService {
                 throw new IllegalStateException("query repository exceeded the bounded page contract");
             boolean hasMore = fetched.size() > query.limit();
             List<HistoricalClaimQueryHit> visible = fetched.subList(0, Math.min(query.limit(), fetched.size()));
+            Set<HistoricalClaimId> visibleClaimIds = new HashSet<>();
+            for (HistoricalClaimQueryHit hit : visible) {
+                HistoricalClaimId claimId = hit.claim().id();
+                visibleClaimIds.add(claimId);
+                authorization.requireCanReadClaim(tenant, claimId);
+            }
+            Map<HistoricalClaimId, List<HistoricalClaimEvidenceProvenance>> evidenceByClaim =
+                    session.findEvidenceProvenance(visible, MAX_EVIDENCE_PER_CLAIM + 1);
+            if (!visibleClaimIds.containsAll(evidenceByClaim.keySet()))
+                throw new IllegalStateException("provenance repository returned an unselected claim");
             List<HistoricalClaimQueryHit> hydrated = new ArrayList<>(visible.size());
             for (HistoricalClaimQueryHit hit : visible) {
                 HistoricalClaimId claimId = hit.claim().id();
-                authorization.requireCanReadClaim(tenant, claimId);
                 List<HistoricalClaimEvidenceProvenance> evidence = List.copyOf(
-                        session.findEvidenceProvenance(
-                                claimId, hit.revision().revision(), MAX_EVIDENCE_PER_CLAIM + 1));
+                        evidenceByClaim.getOrDefault(claimId, List.of()));
                 if (evidence.size() > MAX_EVIDENCE_PER_CLAIM)
                     throw new IllegalStateException("claim provenance exceeds the bounded evidence contract");
-                evidence.forEach(item ->
-                        authorization.requireCanReadSource(tenant, item.evidence().sourceId()));
+                for (HistoricalClaimEvidenceProvenance item : evidence) {
+                    if (!item.evidence().claimId().equals(claimId))
+                        throw new IllegalStateException("provenance repository returned evidence for another claim");
+                    authorization.requireCanReadSource(tenant, item.evidence().sourceId());
+                }
                 hydrated.add(new HistoricalClaimQueryHit(hit.claim(), hit.revision(), evidence));
             }
             HistoricalClaimQuery.Cursor next = hasMore && !visible.isEmpty()

@@ -189,7 +189,7 @@ class JdbcHistoricalClaimProvenanceIntegrationTest {
                 throw new IllegalStateException("Could not insert concurrent review fixture", failure);
             }
 
-            return session.findEvidenceProvenance(new HistoricalClaimId(claimId), 1, 10)
+            return session.findEvidenceProvenance(hits, 10).get(new HistoricalClaimId(claimId))
                     .stream().map(HistoricalClaimEvidenceProvenance::latestReview).toList();
         });
 
@@ -267,7 +267,7 @@ class JdbcHistoricalClaimProvenanceIntegrationTest {
                      ORDER BY record_sequence DESC LIMIT 1
                     """)) {
                 StringBuilder output = new StringBuilder();
-                while (plan.next()) output.append(plan.getString(1)).append('\\n');
+                while (plan.next()) output.append(plan.getString(1)).append('\n');
                 assertTrue(output.toString().contains("historical_claim_revision_snapshot_lookup_idx"), output.toString());
             }
             try (var plan = statement.executeQuery("""
@@ -277,7 +277,7 @@ class JdbcHistoricalClaimProvenanceIntegrationTest {
                        AND subject_kind='PERSON' AND subject_id='person-1'
                     """)) {
                 StringBuilder output = new StringBuilder();
-                while (plan.next()) output.append(plan.getString(1)).append('\\n');
+                while (plan.next()) output.append(plan.getString(1)).append('\n');
                 assertTrue(output.toString().contains("historical_claim_subject_lookup_idx"), output.toString());
             }
         }
