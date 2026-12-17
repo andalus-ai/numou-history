@@ -162,42 +162,72 @@ public final class JdbcHistoricalClaimQueryReadUnitOfWork implements HistoricalC
         }
 
         @Override
-        public List<HistoricalClaimEvidenceProvenance> findEvidenceProvenance(
-                HistoricalClaimId claimId, long claimRevision, int limit) {
-            Objects.requireNonNull(claimId, "claimId");
-            if (claimRevision < 1) throw new IllegalArgumentException("claimRevision must be positive");
-            if (limit < 1 || limit > MAX_EVIDENCE_LIMIT)
-                throw new IllegalArgumentException("limit must be between 1 and " + MAX_EVIDENCE_LIMIT);
+        public Map<HistoricalClaimId, List<HistoricalClaimEvidenceProvenance>> findEvidenceProvenance(
+                List<HistoricalClaimQueryHit> claims, int limitPerClaim) {
+            Objects.requireNonNull(claims, "claims");
+            if (claims.isEmpty()) return Map.of();
+            if (claims.size() > 100) throw new IllegalArgumentException("claims must not exceed 100");
+            if (limitPerClaim < 1 || limitPerClaim > MAX_EVIDENCE_LIMIT)
+                throw new IllegalArgumentException("limitPerClaim must be between 1 and " + MAX_EVIDENCE_LIMIT);
+
+            StringJoiner values = new StringJoiner(",");
+            List<Object> args = new ArrayList<>();
+            Set<HistoricalClaimId> uniqueClaims = new HashSet<>();
+            for (HistoricalClaimQueryHit hit : claims) {
+                Objects.requireNonNull(hit, "claim hit");
+                HistoricalClaimId claimId = hit.claim().id();
+                if (!uniqueClaims.add(claimId))
+                    throw new IllegalArgumentException("claims must not contain duplicate identities");
+                values.add("(?,?)");
+                args.add(claimId.value());
+                args.add(hit.revision().revision());
+            }
             String sql = """
-                select e.evidence_id,e.claim_id,e.source_id,e.source_revision,e.relation,e.locator_type,
-                       e.locator,e.excerpt,e.recorded_at,
-                       s.kind,s.status,s.title,s.subtitle,s.description,s.canonical_uri,s.publisher,
-                       s.publication_date_text,s.language_tag,s.created_at,s.updated_at,
-                       r.review_id,r.decision,r.rationale,r.reviewer_ref,r.reviewed_at
-                  from historical_claim_evidence e
-                  join historical_source_revision s
-                    on s.tenant_id=e.tenant_id and s.source_id=e.source_id and s.revision=e.source_revision
-                  left join lateral (
-                      select x.review_id,x.decision,x.rationale,x.reviewer_ref,x.reviewed_at
-                        from historical_claim_evidence_review x
-                       where x.tenant_id=e.tenant_id and x.evidence_id=e.evidence_id
-                         and x.claim_id=e.claim_id and x.claim_revision=?
-                       order by x.review_sequence desc
-                       limit 1
-                  ) r on true
-                 where e.tenant_id=? and e.claim_id=?
-                 order by e.recorded_at,e.evidence_id
-                 limit ?
-                """;
+                with selected_claims(claim_id,claim_revision) as (values %s),
+                ranked as (
+                    select e.evidence_id,e.claim_id,e.source_id,e.source_revision,e.relation,e.locator_type,
+                           e.locator,e.excerpt,e.recorded_at,
+                           s.kind,s.status,s.title,s.subtitle,s.description,s.canonical_uri,s.publisher,
+                           s.publication_date_text,s.language_tag,s.created_at,s.updated_at,
+                           r.review_id,r.decision,r.rationale,r.reviewer_ref,r.reviewed_at,
+                           sc.claim_revision,
+                           row_number() over (partition by e.claim_id order by e.recorded_at,e.evidence_id) as evidence_rank
+                      from selected_claims sc
+                      join historical_claim_evidence e
+                        on e.tenant_id=? and e.claim_id=sc.claim_id
+                      join historical_source_revision s
+                        on s.tenant_id=e.tenant_id and s.source_id=e.source_id and s.revision=e.source_revision
+                      left join lateral (
+                          select x.review_id,x.decision,x.rationale,x.reviewer_ref,x.reviewed_at
+                            from historical_claim_evidence_review x
+                           where x.tenant_id=e.tenant_id and x.evidence_id=e.evidence_id
+                             and x.claim_id=e.claim_id and x.claim_revision=sc.claim_revision
+                           order by x.review_sequence desc
+                           limit 1
+                      ) r on true
+                )
+                select evidence_id,claim_id,source_id,source_revision,relation,locator_type,
+                       locator,excerpt,recorded_at,kind,status,title,subtitle,description,canonical_uri,publisher,
+                       publication_date_text,language_tag,created_at,updated_at,
+                       review_id,decision,rationale,reviewer_ref,reviewed_at,claim_revision
+                  from ranked
+                 where evidence_rank <= ?
+                 order by claim_id,evidence_rank
+                """.formatted(values);
+            args.add(tenantId);
+            args.add(limitPerClaim);
             try (PreparedStatement statement = connection.prepareStatement(sql)) {
-                statement.setLong(1, claimRevision);
-                statement.setObject(2, tenantId);
-                statement.setObject(3, claimId.value());
-                statement.setInt(4, limit);
+                for (int i = 0; i < args.size(); i++) statement.setObject(i + 1, args.get(i));
                 try (ResultSet rs = statement.executeQuery()) {
-                    List<HistoricalClaimEvidenceProvenance> result = new ArrayList<>();
-                    while (rs.next()) result.add(mapProvenance(rs, claimRevision));
-                    return List.copyOf(result);
+                    Map<HistoricalClaimId, List<HistoricalClaimEvidenceProvenance>> result = new LinkedHashMap<>();
+                    while (rs.next()) {
+                        HistoricalClaimId claimId = new HistoricalClaimId(rs.getObject(2, UUID.class));
+                        result.computeIfAbsent(claimId, ignored -> new ArrayList<>())
+                                .add(mapProvenance(rs, rs.getLong(26)));
+                    }
+                    Map<HistoricalClaimId, List<HistoricalClaimEvidenceProvenance>> immutable = new LinkedHashMap<>();
+                    result.forEach((claimId, items) -> immutable.put(claimId, List.copyOf(items)));
+                    return Map.copyOf(immutable);
                 }
             } catch (SQLException failure) {
                 throw new IllegalStateException("Historical claim provenance hydration failed", failure);
