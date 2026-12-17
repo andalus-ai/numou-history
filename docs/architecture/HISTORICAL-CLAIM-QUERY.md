@@ -42,3 +42,10 @@ The application and SPI remain framework-neutral. A deployment may expose this s
 ### M21 query hot-path indexes
 
 The PostgreSQL query adapter selects the latest snapshot-visible claim revision by the per-tenant commit sequence, not by rescanning revision order. Migration V17 adds `(tenant_id, claim_id, record_sequence DESC)` for that bounded lookup and `(tenant_id, subject_kind, subject_id, claim_id)` for subject-filtered discovery. Existing indexes already cover claim-evidence hydration and latest review lookup; do not add duplicate indexes for those paths. The PostgreSQL integration suite checks that the planner can use both new indexes. Validate with representative tenant cardinalities and `EXPLAIN (ANALYZE, BUFFERS)` before adding further indexes; avoid indexing free-text `ILIKE '%term%'` without a separately designed text-search contract.
+
+
+## Batched provenance hydration (M22)
+
+The selected page (at most 100 claims) is hydrated through one SQL statement. The statement supplies each selected claim ID and its exact selected revision, joins evidence to the immutable source revision pinned by each evidence row, and selects the latest review for that exact claim revision using `review_sequence`. A window function applies the evidence bound independently per claim and fetches one look-ahead row (101) so the application can fail closed rather than silently truncate. Empty pages do not execute a provenance query.
+
+The application authorizes each claim before hydration and each cited source before returning the page. It rejects provenance keyed to an unselected claim or evidence attached to a different claim. The batch query executes on the same connection and REPEATABLE READ snapshot as claim selection; batching is a round-trip optimization, not a change to source-of-truth, snapshot, tenant, or authorization semantics. External authorization systems retain their own freshness semantics.
