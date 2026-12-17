@@ -46,7 +46,7 @@ mvn -B -ntp -f pom.xml verify
 mvn -B -ntp -f source/pom.xml verify
 ```
 
-The graph CI workflow checks out the pinned Numou source revision and installs `core/parent` plus `core/bom` locally before installing Geo `geo-domain`; this avoids requiring cross-repository GitHub Packages access just to resolve the Numou SNAPSHOT parent/BOM. Update the pinned Numou revision when the shared Maven parent or BOM contract changes. PostgreSQL and Neo4j adapter integration tests use Testcontainers; a successful build with container tests skipped is not equivalent to a Docker-backed integration pass.
+The graph CI workflow checks out Geo and installs `geo-domain` before building History. Geo resolves the shared Numou Maven parent from GitHub Packages; grant the `numou-history` repository read access to that package, or configure the `NUMOU_PACKAGES_READ_TOKEN` repository secret with `read:packages` access. PostgreSQL and Neo4j adapter integration tests use Testcontainers; a successful build with container tests skipped is not equivalent to a Docker-backed integration pass.
 
 ## Graph projection operations
 
