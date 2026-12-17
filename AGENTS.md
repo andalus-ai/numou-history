@@ -59,7 +59,7 @@
 ## Build and verification
 
 - Java 21, Maven, UTF-8.
-- Install the external Geo dependency before the History reactor: `mvn -B -ntp -f .external/numou-geo/geo-domain/pom.xml install`.
+- Install the pinned Numou Maven parent and BOM locally before the external Geo dependency: `mvn -B -ntp -f .external/numu/core/parent/pom.xml install` then `mvn -B -ntp -f .external/numu/core/bom/pom.xml install`; then install Geo with `mvn -B -ntp -f .external/numou-geo/geo-domain/pom.xml install`. The graph CI pins the Numou source revision; update that pin when the shared parent/BOM changes. Do not depend on cross-repository GitHub Packages access for a SNAPSHOT parent.
 - Root reactor: `mvn -B -ntp -f pom.xml verify`.
 - Standalone source reactor: install chronology first with `mvn -B -ntp -f chronology/pom.xml install`, then `mvn -B -ntp -f source/pom.xml verify`.
 - Do not report PostgreSQL or Neo4j integration tests as passed when Testcontainers skipped because Docker is unavailable.
