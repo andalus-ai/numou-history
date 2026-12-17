@@ -149,10 +149,17 @@ class HistoricalClaimQueryServiceTest {
                         assertEquals(900, snapshotSequence);
                         return hits;
                     }
-                    @Override public List<HistoricalClaimEvidenceProvenance> findEvidenceProvenance(
-                            HistoricalClaimId claimId, long revision, int limit) {
+                    @Override public java.util.Map<HistoricalClaimId, List<HistoricalClaimEvidenceProvenance>>
+                            findEvidenceProvenance(List<HistoricalClaimQueryHit> selected, int limit) {
                         assertEquals(101, limit);
-                        return provenance;
+                        java.util.Map<HistoricalClaimId, List<HistoricalClaimEvidenceProvenance>> result =
+                                new java.util.LinkedHashMap<>();
+                        for (HistoricalClaimQueryHit hit : selected) {
+                            List<HistoricalClaimEvidenceProvenance> matching = provenance.stream()
+                                    .filter(item -> item.evidence().claimId().equals(hit.claim().id())).toList();
+                            if (!matching.isEmpty()) result.put(hit.claim().id(), matching);
+                        }
+                        return java.util.Map.copyOf(result);
                     }
                 });
             }
