@@ -34,6 +34,9 @@ jobs:
   graph-and-source-verify:
     runs-on: ubuntu-latest
     timeout-minutes: 35
+    env:
+      DOCKER_HOST: unix:///var/run/docker.sock
+      TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE: /var/run/docker.sock
     steps:
       - name: Checkout History
         uses: actions/checkout@v4
@@ -69,6 +72,11 @@ jobs:
       - name: Install shared Geo domain artifact
         working-directory: .external/numou-geo
         run: mvn -B -ntp -f geo-domain/pom.xml install
+
+      - name: Require Docker for PostgreSQL and Neo4j integration tests
+        run: |
+          test -S /var/run/docker.sock
+          docker info
 
       - name: Verify complete History reactor (PostgreSQL and Neo4j Testcontainers)
         run: |
