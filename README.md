@@ -65,3 +65,8 @@ The application exposes `searchWithToken` for transport-facing pagination. Clien
 ### M21 query hot-path indexes
 
 The PostgreSQL query adapter selects the latest snapshot-visible claim revision by the per-tenant commit sequence, not by rescanning revision order. Migration V17 adds `(tenant_id, claim_id, record_sequence DESC)` for that bounded lookup and `(tenant_id, subject_kind, subject_id, claim_id)` for subject-filtered discovery. Existing indexes already cover claim-evidence hydration and latest review lookup; do not add duplicate indexes for those paths. The PostgreSQL integration suite checks that the planner can use both new indexes. Validate with representative tenant cardinalities and `EXPLAIN (ANALYZE, BUFFERS)` before adding further indexes; avoid indexing free-text `ILIKE '%term%'` without a separately designed text-search contract.
+
+
+### M22 — Batched provenance hydration
+
+Historical query pages hydrate evidence/source/review provenance with one bounded PostgreSQL batch query instead of one database round trip per claim. Evidence limits remain per claim (100 returned, one look-ahead row to detect overflow); source visibility is still checked for every returned source. Claim selection and batched hydration remain inside the same tenant-scoped REPEATABLE READ snapshot. This removes the database-side N+1 pattern without weakening provenance or authorization guarantees.
