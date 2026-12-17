@@ -67,3 +67,12 @@
 - Update README and architecture contracts when a milestone changes public domain semantics.
 
 - Keep historical query hot-path indexes aligned with the actual SQL predicates/order: snapshot-visible revision lookup uses `(tenant_id, claim_id, record_sequence DESC)`; subject filters use `(tenant_id, subject_kind, subject_id, claim_id)`. Reuse existing evidence and review indexes rather than duplicating them. Require EXPLAIN-based integration coverage and production-like cardinality measurements before adding indexes.
+
+
+## Historical query provenance batching (M22)
+
+- Hydrate provenance for the selected page with one bounded batch operation inside the existing PostgreSQL REPEATABLE READ unit of work; do not issue one evidence query per claim.
+- Apply the evidence limit independently per claim (101 rows fetched to detect overflow against the 100-row public bound); fail closed on overflow, unexpected claim IDs, or evidence mapped to another claim.
+- Keep exact source-revision joins, selected-claim-revision review selection, tenant predicates, and source authorization for every returned provenance item.
+- The batch operation accepts only the selected page (maximum 100 claims) and returns immutable per-claim collections. Empty pages must not issue SQL.
+- Keep the older single-claim repository separate until wiring and usage have been audited; do not delete a public SPI merely because the query service no longer uses it.
