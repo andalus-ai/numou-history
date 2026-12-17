@@ -3,8 +3,11 @@ package tech.kayys.numou.history.source.application;
 import tech.kayys.numou.history.source.domain.HistoricalClaimId;
 import tech.kayys.numou.history.source.spi.*;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 
 /** Authorization-aware historical claim discovery over one consistent persistence snapshot. */
