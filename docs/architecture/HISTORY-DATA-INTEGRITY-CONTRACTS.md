@@ -61,11 +61,11 @@ Background workers must carry an explicit trusted tenant context and revalidate 
 
 PostgreSQL remains authoritative. Neo4j and timeline/search projections are disposable read models.
 
-- Persist the canonical revision and its projection-outbox event in one database transaction.
-- Use stable event identity and aggregate revision to make projection delivery idempotent.
+- Persist each canonical claim revision, structured assertion, claim relationship, and contradiction decision with its projection-outbox event in one PostgreSQL transaction. The source adapter owns event capture; graph adapters own delivery and projection.\n- Claim projection events are tenant-scoped and versioned. Delivery workers use dedicated credentials and a worker-only RLS policy; tenant-facing application roles must not receive direct outbox read/update privileges.
+- Use stable event identity, event type/schema version, and aggregate revision/sequence to make projection delivery idempotent. Multiple event types may share a claim aggregate revision; event keys, not aggregate ID/revision alone, are unique.
 - Lease claims and acknowledgements must be fenced so an expired worker cannot acknowledge work claimed by a newer worker.
 - Replays must preserve the original event identity and be bounded, observable, and audited.
-- Rebuilds must target an explicit generation, validate it before activation, and use compare-and-set activation against the captured active-generation precondition.
+- Rebuilds must target an explicit generation, validate it before activation, and use compare-and-set activation against the captured active-generation precondition. Rebuild cursors must identify their outbox stream explicitly; claim and relationship streams have independent high-water sequences and may not share a run ID.
 - Failed or cancelled rebuilds must not disturb the active generation.
 
 A projection is never permitted to become the source of truth for historical claims, source revisions, or editorial decisions.

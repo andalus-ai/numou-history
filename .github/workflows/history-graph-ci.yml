@@ -1,0 +1,74 @@
+name: History graph and source CI
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "chronology/**"
+      - "entities/**"
+      - "events/**"
+      - "graph-*/**"
+      - "source/**"
+      - "pom.xml"
+      - ".github/workflows/history-graph-ci.yml"
+  push:
+    branches: ["**"]
+    paths:
+      - "chronology/**"
+      - "entities/**"
+      - "events/**"
+      - "graph-*/**"
+      - "source/**"
+      - "pom.xml"
+      - ".github/workflows/history-graph-ci.yml"
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: history-graph-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  graph-and-source-verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      DOCKER_HOST: unix:///var/run/docker.sock
+      TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE: /var/run/docker.sock
+    steps:
+      - name: Checkout History
+        uses: actions/checkout@v4
+
+      - name: Checkout Geo domain dependency
+        uses: actions/checkout@v4
+        with:
+          repository: andalus-ai/numou-geo
+          ref: main
+          path: .external/numou-geo
+          persist-credentials: false
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+          server-id: numou-github-packages
+          server-username: GITHUB_ACTOR
+          server-password: ${{ secrets.NUMOU_PACKAGES_READ_TOKEN || secrets.GITHUB_TOKEN }}
+
+      - name: Install shared Geo domain artifact
+        working-directory: .external/numou-geo
+        run: mvn -B -ntp -f geo-domain/pom.xml install
+
+      - name: Require Docker for PostgreSQL and Neo4j integration tests
+        run: |
+          test -S /var/run/docker.sock
+          docker info
+
+      - name: Verify complete History reactor (PostgreSQL and Neo4j Testcontainers)
+        run: |
+          mvn -B -ntp -f chronology/pom.xml install
+          mvn -B -ntp -f pom.xml verify

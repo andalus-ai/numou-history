@@ -14,7 +14,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@Testcontainers(disabledWithoutDocker = true)
+@Testcontainers
 class JdbcSourceIngestionDispatchRepositoryIntegrationTest {
     private static final Instant NOW = Instant.parse("2026-11-20T00:00:00Z");
     @Container

@@ -1,5 +1,5 @@
 # History Graph PostgreSQL Adapter
-PostgreSQL is the authoritative relationship and projection-event store. Apply Flyway migrations V1–V6 through the host's approved migration process before enabling delivery, operational stores, or rebuild lifecycle commands.
+PostgreSQL is the authoritative relationship and projection-event store. Apply Flyway migrations V1–V8 through the host's approved migration process before enabling delivery, operational stores, or rebuild lifecycle commands.
 
 ## Projection delivery
 - JdbcHistoricalProjectionOutboxStore claims bounded batches with PostgreSQL FOR UPDATE SKIP LOCKED.
@@ -17,3 +17,6 @@ The host supplies scheduling, worker identity, projection adapter, operational a
 - Lifecycle audit rows are tenant-scoped, forced-RLS protected, and immutable. Public corpus operations require the separate public-corpus maintenance permission.
 - Retry preserves the last successful cursor and clears the active failure detail. COMPLETED and CANCELLED runs are terminal.
 - The host must wire `HistoricalProjectionRebuildLifecycleService` as the rebuild worker's `HistoricalProjectionRebuildFailurePort` so provider failures become durable FAILED transitions with a configured service-principal actor. Do not run production rebuild workers without this wiring.
+
+## Claim graph projection events
+The source PostgreSQL adapter owns `historical_claim_projection_outbox` and its V15 transactional capture triggers. Apply the source migrations (including V15) before enabling `JdbcHistoricalClaimProjectionOutboxStore`. This adapter consumes that table with the existing lease/retry/dead-letter contract. For full rebuilds, construct `JdbcHistoricalProjectionRebuildStore(dataSource, OutboxSource.CLAIMS)`; the default constructor remains bound to the relationship stream. Each rebuild run is fenced by its persisted `source_kind`. The claim stream uses a global identity sequence and the same durable rebuild lifecycle/audit tables. The worker database principal needs SELECT/UPDATE on the outbox and INSERT on its replay-audit table; do not grant these privileges to tenant-facing roles.
