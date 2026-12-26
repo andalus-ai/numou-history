@@ -3,15 +3,20 @@
 Historical knowledge foundation for chronology, events, people, collectives, places, evidence, media, and reusable timeline projections.
 
 ## Current modules
+- chronology: historical date value objects, BCE/CE year numbering, Gregorian/Julian adapters, calendar-aware range comparison, and explicit cross-calendar uncertainty conversion.
+- events: canonical historical event and period domain models, lifecycle, nested-period validation, and event-period temporal relations.
+- entities: historical people, civilizations/cultures/polities/institutions, places, time-bounded names and location assertions, affiliations, event links, and typed graph relationships.
+- graph-spi: tenant-aware relationship and projection-outbox persistence contracts.
+- graph-application: trusted-tenant relationship use cases, lease-aware projection dispatcher/worker, authorized rebuild/reconciliation operations, and vendor-neutral observability contracts.
+- graph-postgres-adapter: authoritative append-only PostgreSQL relationship revisions, RLS isolation, transactional projection event capture, fenced outbox delivery, read-only operational health snapshots, append-only repair audit persistence, and version-fenced rebuild lifecycle persistence.
+- graph-neo4j-adapter: optional, disposable Neo4j projection for graph traversal; never the system of record.
+- source: tenant-scoped historical source catalog, immutable source revisions, claim registry, typed predicate/object assertions bound to immutable claim revisions with chronology-native valid-time ranges, precise evidence locators pinned to exact immutable source revisions, contradictory/supporting evidence links, qualitative methodology-bound source assessments, append-only editorial review decisions for source assessments and claim evidence, claim-revision-bound evidence reviews, acceptance gating on currently accepted supporting evidence, bibliographic editions, contributor attributions, archival holdings, institution-scoped catalog identifiers, directed source-to-source citation/provenance relationships, and bounded authorization-aware citation graph discovery.
 
-- `chronology`: historical date value objects, BCE/CE year numbering, calendar adapters, and calendar-aware range comparison.
-- `events`: canonical historical event and period domain models, lifecycle, nested-period validation, and event-period temporal relations.
-- `entities`: historical people, civilizations/cultures/polities/institutions, places, time-bounded names and location assertions, affiliations, event links, and typed graph relationships.
-- `graph-spi`: tenant-aware relationship and projection-outbox persistence contracts.
-- `graph-application`: trusted-tenant relationship use cases, lease-aware projection dispatcher/worker, authorized rebuild/reconciliation operations, and vendor-neutral observability contracts.
-- `graph-postgres-adapter`: authoritative append-only PostgreSQL relationship revisions, RLS isolation, transactional projection event capture, fenced outbox delivery, operational health snapshots, repair audit persistence, and version-fenced rebuild lifecycle persistence.
-- `graph-neo4j-adapter`: optional, disposable Neo4j projection for graph traversal; never the system of record.
-- `source`: tenant-scoped source catalog, immutable source revisions, claim registry, structured assertions, evidence, source assessments, editorial reviews, bibliographic metadata, archival holdings, and provenance relationships.
+- source/source-domain: framework-neutral source, claim, and evidence models with immutable revisions and precise evidence locators.
+- source/source-spi: tenant-aware source/provenance persistence contract.
+- source/source-application: trusted-tenant, authorization-aware source catalog, claim/evidence use cases, and bounded breadth-first citation graph read projections.
+- source/source-postgres-adapter: authoritative PostgreSQL persistence with forced RLS and append-only revision/evidence records.
+- Claim lifecycle: immutable editorial revisions, explicit DRAFT/IN_REVIEW/ACCEPTED/REJECTED/SUPERSEDED transitions, optimistic revision fencing, actor/reason attribution, and cycle-safe supersession links. Existing claims are backfilled into the lifecycle history by migration V7. Migration V8 aligns durable ingestion persistence with the current idempotency-key and extraction-attempt domain while retaining legacy dispatch metadata. Migration V9 pins each evidence record to a specific immutable source revision with a same-tenant composite foreign key; legacy evidence is anchored to the source revision current at migration time. Migration V10 adds immutable claim-evidence editorial reviews bound to the exact claim revision and evidence/claim pair; accepting a claim requires at least one currently accepted SUPPORTS item for that claim revision. Migration V11 assigns database-generated review sequence numbers so review history and the effective decision are ordered by append order rather than application timestamps; review writes lock and fence against concurrent claim revision changes.
 
 The `entities` module reuses the shared `numou-geo-domain` artifact from [numou-geo](https://github.com/andalus-ai/numou-geo). It does not copy or redefine GeoPoint or other geospatial primitives.
 
@@ -29,8 +34,8 @@ The `entities` module reuses the shared `numou-geo-domain` artifact from [numou-
 ## Architecture
 
 An event, person, collective, or place is recorded once. Global, regional, civilization, biography, political, economic, scientific, religious, military, cultural, and comparative timelines are projections over canonical records, not separate entity stores.
-
-Historical valid time is distinct from record time and publication time. Calendar identity and partial-date precision are preserved. Quantified uncertainty uses explicit earliest/latest bounds; an unquantified approximation flag is never silently expanded into an invented date interval. Geo's GeoPoint is reused for coordinates; History owns the historical meaning and temporal validity of location assertions.
+Historical valid time is distinct from record time and publication time. Calendar identity and partial-date precision are preserved. Quantified uncertainty uses explicit earliest/latest bounds; an unquantified approximation flag is never silently expanded into an invented date interval. Cross-calendar uncertainty conversion maps the full inclusive absolute-day interval and expresses converted endpoints at day precision; same-calendar conversion preserves the original precision. Geo's GeoPoint is reused for coordinates; History owns the historical meaning and temporal validity of location assertions.
+PostgreSQL is authoritative. Neo4j is optional and rebuildable from the durable projection outbox. The Neo4j generation registry supports isolated BUILDING/READY/ACTIVE/RETAINED lifecycle records, atomic compare-and-set activation, and rollback by reactivating a retained generation. Outbox projection dual-writes to active and BUILDING/READY generations under a shared pointer lock; rebuild replay is generation-targeted and fenced; inspection and validation can target a candidate before activation. Host runtime wiring, scheduler/metrics, retention policy, and operational runbooks remain required before production enablement.
 
 PostgreSQL is authoritative. Neo4j is optional and rebuildable from the durable projection outbox. Generation lifecycle supports isolated BUILDING/READY/ACTIVE/RETAINED generations, atomic compare-and-set activation, and rollback. Host runtime wiring, scheduling, metrics, retention policy, and operational runbooks remain required before production enablement.
 
