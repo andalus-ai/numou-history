@@ -11,6 +11,9 @@ Framework-free Java 21 domain module for dates that cannot be represented faithf
 - Preserves YEAR, MONTH, and DAY precision without filling omitted fields.
 - Carries an approximation flag and the original source expression.
 - Represents closed historical ranges with explicit endpoints and their original precision.
+- Represents open-ended intervals with an optional inclusive start and/or end; an absent endpoint remains mathematically unbounded rather than being replaced with a sentinel date.
+- Resolves open-ended intervals to an absolute-day interval with optional infinite bounds, and compares/contains them across registered calendars.
+- Keeps interval comparison separate from the existing closed-range API to avoid changing existing range semantics.
 - Provides proleptic Gregorian and Julian calendar adapters.
 - Normalizes exact and partial dates onto an integer absolute-day axis using Julian Day Number
   arithmetic. Conversion uses checked arithmetic; values outside the signed-long day axis fail
