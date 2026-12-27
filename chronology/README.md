@@ -12,6 +12,8 @@ Framework-free Java 21 domain module for dates that cannot be represented faithf
 - Carries an approximation flag and the original source expression.
 - Represents closed historical ranges with explicit endpoints and their original precision.
 - Provides proleptic Gregorian and Julian calendar adapters.
+- Supports explicit jurisdiction-specific Julian-to-Gregorian reform policies through a separate adapter; omitted civil labels are rejected while absolute-day continuity is preserved.
+- Keeps reform rules immutable and explicitly registered by a caller-selected calendar ID and jurisdiction label; no universal adoption date is assumed.
 - Normalizes exact and partial dates onto an integer absolute-day axis using Julian Day Number
   arithmetic. Conversion uses checked arithmetic; values outside the signed-long day axis fail
   rather than wrap.
