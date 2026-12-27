@@ -68,6 +68,20 @@ The following are candidate capabilities, not existing Maven modules. Do not add
 
 These capabilities should consume canonical records and projections. They must not introduce competing event, entity, source, claim, or evidence stores.
 
+
+## Historical knowledge versus operational records
+
+The detailed contract is [Historical knowledge and operational audit boundary](HISTORICAL-KNOWLEDGE-AUDIT-BOUNDARY.md). The ownership summary is:
+
+| Record class | Canonical owner | History responsibility |
+|---|---|---|
+| Historical events and periods | `events` | Own historical occurrence/period semantics, attribution, chronology, revisions, and relationships. |
+| Operational audit records | Shared Numou audit/security capability and owning service | Do not duplicate the audit journal, access logs, retention, or audit authorization. Reference only when specifically relevant and authorized. |
+| Domain integration events | Producing domain plus shared event/outbox infrastructure | Optional consumer through an explicit versioned ingestion adapter; never own producer state or publish producer events. |
+| Workflow execution records | Gamelan / workflow capability | Reference selected outcomes when useful; do not duplicate workflow execution journals. |
+
+No current History module is a generic audit, event-bus, event-store, or workflow module. An ingestion adapter is a future boundary, not permission to add a broker dependency to domain modules. Operational material may become historical source/evidence or a historical event assertion only through an explicit use case with provenance, temporal semantics, tenant authorization, data minimization, idempotency, correction, and retention rules.
+
 ## Change checklist
 
 For every module or ownership change:

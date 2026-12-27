@@ -35,6 +35,10 @@ The `entities` module reuses the shared `numou-geo-domain` artifact from [numou-
 
 The authoritative inventory of current Maven modules, concept ownership, allowed dependency directions, shared Numou responsibilities, and proposed future capabilities is maintained in [Module catalog and ownership](docs/architecture/MODULE-CATALOG.md). Consult it before introducing or splitting modules; proposed capabilities in that document are not current modules until implemented.
 
+## Historical knowledge and operational audit boundary
+
+Historical events are not operational audit records, domain integration messages, or workflow execution logs. Their ownership and permitted integration paths are defined in [Historical knowledge and operational audit boundary](docs/architecture/HISTORICAL-KNOWLEDGE-AUDIT-BOUNDARY.md). The shared audit/security capability, producing domains, shared event infrastructure, and Gamelan retain ownership of their respective operational records; History consumes selected material only through explicit, authorized, provenance-preserving ingestion.
+
 ## Architecture
 
 An event, person, collective, or place is recorded once. Global, regional, civilization, biography, political, economic, scientific, religious, military, cultural, and comparative timelines are projections over canonical records, not separate entity stores.

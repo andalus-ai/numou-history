@@ -14,6 +14,17 @@
 - Reuse `numou-geo-domain` for geospatial primitives. Do not create a History-local GeoPoint or copy Geo domain code into this repository.
 - Keep domain modules framework-neutral. Put runtime adapters and orchestration in application/adapter modules.
 
+## Historical knowledge versus operational records
+
+- Distinguish historical events from operational audit records, domain integration events, and workflow execution records; see [Historical knowledge and operational audit boundary](docs/architecture/HISTORICAL-KNOWLEDGE-AUDIT-BOUNDARY.md).
+- `events` owns historical event and period semantics only. It is not an operational activity log, command journal, or generic event store.
+- Shared Numou audit/security capabilities and owning services retain operational audit records, access logs, audit authorization, retention, and legal-hold policy.
+- Producing domains own business state and versioned integration-event semantics; shared event/outbox infrastructure owns transport. Producers must not depend on History.
+- Gamelan / workflow capabilities own workflow definitions, execution state, retries, timers, and task journals. Do not duplicate them in History.
+- History may ingest selected operational/domain material only through an explicit authorized use case and adapter with source attribution, exact provenance, separate temporal dimensions, tenant-scoped idempotency, schema validation, data minimization, correction/retraction handling, and bounded replay.
+- Never add broker, audit-platform, or workflow-engine dependencies to chronology, events, entities, source-domain, or graph domain contracts.
+- Do not copy raw audit payloads or secrets into historical records. Reference protected source records and resolve them through the owner's authorization boundary where possible.
+
 ## Historical integrity
 
 - Preserve valid time, record time, and publication time as distinct dimensions. Claim as-of reads use record time only; enforce monotonic revision record timestamps so the selected revision is deterministic.
