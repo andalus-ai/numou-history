@@ -1,5 +1,11 @@
 # Repository implementation guidance
 
+## Repository map
+
+- The authoritative module inventory, concept ownership matrix, current Maven dependency boundaries, and proposed (not-yet-created) capabilities are in [Module catalog and ownership](docs/architecture/MODULE-CATALOG.md).
+- Consult that catalog before adding, moving, splitting, or duplicating a module or domain concept. Update it in the same change when ownership or dependencies change.
+- This file is the implementation policy index. The root README is the public overview; architecture contracts and runbooks contain detailed designs and operations.
+
 ## Architecture
 
 - Keep PostgreSQL authoritative; Neo4j and other timeline/search graphs are disposable projections.
@@ -67,7 +73,6 @@
 - Update README and architecture contracts when a milestone changes public domain semantics.
 
 - Keep historical query hot-path indexes aligned with the actual SQL predicates/order: snapshot-visible revision lookup uses `(tenant_id, claim_id, record_sequence DESC)`; subject filters use `(tenant_id, subject_kind, subject_id, claim_id)`. Reuse existing evidence and review indexes rather than duplicating them. Require EXPLAIN-based integration coverage and production-like cardinality measurements before adding indexes.
-
 
 ## Historical query provenance batching (M22)
 
