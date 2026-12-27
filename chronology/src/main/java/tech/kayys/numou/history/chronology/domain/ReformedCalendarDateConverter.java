@@ -55,7 +55,7 @@ public final class ReformedCalendarDateConverter implements CalendarDateConverte
         int lastMonth = date.precision() == DatePrecision.YEAR ? 12 : date.month();
         int firstDay = date.precision() == DatePrecision.DAY ? date.day() : 1;
         int lastDay = date.precision() == DatePrecision.DAY ? date.day()
-                : daysInMonth(date.astronomicalYear(), lastMonth, lastMonth, date.astronomicalYear());
+                : daysInMonth(date.astronomicalYear(), lastMonth);
 
         long first = convertLabel(HistoricalDate.day(
                 date.astronomicalYear(), firstMonth, firstDay, JulianCalendarDateConverter.ID));
@@ -86,7 +86,7 @@ public final class ReformedCalendarDateConverter implements CalendarDateConverte
                 + " calendar reform: " + year + "-" + month + "-" + day);
     }
 
-    private int daysInMonth(long year, int month, int ignoredMonth, long ignoredYear) {
+    private int daysInMonth(long year, int month) {
         HistoricalDate finalLabel = HistoricalDate.day(year, month, 1, JulianCalendarDateConverter.ID);
         boolean julianSide = CalendarReformPolicy.compareLabels(finalLabel, policy.lastJulianDate()) <= 0;
         return julianSide
