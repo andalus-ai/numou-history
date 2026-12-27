@@ -28,8 +28,10 @@ class ReformedCalendarDateConverterTest {
     void rejectsCivilLabelsSkippedByTheReform() {
         assertThrows(IllegalArgumentException.class,
                 () -> converter.toAbsoluteDay(HistoricalDate.day(1582, 10, 10, ITALY_1582)));
-        assertThrows(IllegalArgumentException.class,
-                () -> converter.toAbsoluteDayBounds(HistoricalDate.month(1582, 10, ITALY_1582)));
+        AbsoluteDayRange october = converter.toAbsoluteDayBounds(
+                HistoricalDate.month(1582, 10, ITALY_1582)).orElseThrow();
+        assertEquals(21L, october.lastDay() - october.firstDay() + 1L,
+                "October 1582 has 21 extant civil days under this reform policy");
     }
 
     @Test
