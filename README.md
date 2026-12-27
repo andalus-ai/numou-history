@@ -31,6 +31,10 @@ The `entities` module reuses the shared `numou-geo-domain` artifact from [numou-
 - **M18 — Atomic query snapshots:** claim selection, evidence hydration, exact source-edition resolution, and review selection run in one tenant-scoped PostgreSQL REPEATABLE READ transaction. Claim/source authorization is evaluated before the page is returned; failures roll back the read unit of work.
 - **M19 — Stable multi-page query snapshots:** keyset cursors carry a per-tenant commit-ordered revision watermark. Subsequent pages exclude claims/revisions committed after the first page, even when their record timestamps are backdated.
 
+## Module ownership and dependency rules
+
+The authoritative inventory of current Maven modules, concept ownership, allowed dependency directions, shared Numou responsibilities, and proposed future capabilities is maintained in [Module catalog and ownership](docs/architecture/MODULE-CATALOG.md). Consult it before introducing or splitting modules; proposed capabilities in that document are not current modules until implemented.
+
 ## Architecture
 
 An event, person, collective, or place is recorded once. Global, regional, civilization, biography, political, economic, scientific, religious, military, cultural, and comparative timelines are projections over canonical records, not separate entity stores.
