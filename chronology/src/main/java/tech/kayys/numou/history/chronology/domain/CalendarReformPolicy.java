@@ -29,7 +29,7 @@ public record CalendarReformPolicy(
                 || lastJulianDate.precision() != DatePrecision.DAY) {
             throw new IllegalArgumentException("Reform boundary must end with an exact Julian day");
         }
-        if (!GregorianCalendarDateConverter.ID.equals(firstGregorianianCalendar(firstGregorianDate))) {
+        if (!GregorianCalendarDateConverter.ID.equals(firstGregorianDate.calendarSystem())) {
             throw new IllegalArgumentException("Reform boundary must begin with an exact Gregorian day");
         }
         if (firstGregorianDate.precision() != DatePrecision.DAY) {
@@ -45,10 +45,6 @@ public record CalendarReformPolicy(
         if (compareLabels(lastJulianDate, firstGregorianDate) >= 0) {
             throw new IllegalArgumentException("First Gregorian label must follow the last Julian label");
         }
-    }
-
-    private static CalendarSystemId firstGregorianianCalendar(HistoricalDate date) {
-        return date.calendarSystem();
     }
 
     static int compareLabels(HistoricalDate left, HistoricalDate right) {
