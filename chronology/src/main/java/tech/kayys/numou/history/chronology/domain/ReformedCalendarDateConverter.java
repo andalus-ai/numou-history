@@ -55,7 +55,7 @@ public final class ReformedCalendarDateConverter implements CalendarDateConverte
         int lastMonth = date.precision() == DatePrecision.YEAR ? 12 : date.month();
         int firstDay = date.precision() == DatePrecision.DAY ? date.day() : 1;
         int lastDay = date.precision() == DatePrecision.DAY ? date.day()
-                : daysInMonth(date.astronomicalYear(), lastMonth, date.precision());
+                : daysInMonth(date.astronomicalYear(), lastMonth, lastMonth, date.astronomicalYear());
 
         long first = convertLabel(HistoricalDate.day(
                 date.astronomicalYear(), firstMonth, firstDay, JulianCalendarDateConverter.ID));
@@ -86,19 +86,12 @@ public final class ReformedCalendarDateConverter implements CalendarDateConverte
                 + " calendar reform: " + year + "-" + month + "-" + day);
     }
 
-    private int daysInMonth(long year, int month, DatePrecision precision) {
-        if (precision == DatePrecision.YEAR || precision == DatePrecision.MONTH) {
-            // For an interval spanning a reform, the final label follows the
-            // Gregorian side; the first label is independently mapped below.
-            return month == 2
-                    ? (GregorianCalendarDateConverter.isLeapYear(year) ? 29 : 28)
-                    : switch (month) {
-                        case 4, 6, 9, 11 -> 30;
-                        case 1, 3, 5, 7, 8, 10, 12 -> 31;
-                        default -> throw new IllegalArgumentException("Month must be between 1 and 12");
-                    };
-        }
-        throw new IllegalArgumentException("Unsupported date precision");
+    private int daysInMonth(long year, int month, int ignoredMonth, long ignoredYear) {
+        HistoricalDate finalLabel = HistoricalDate.day(year, month, 1, JulianCalendarDateConverter.ID);
+        boolean julianSide = CalendarReformPolicy.compareLabels(finalLabel, policy.lastJulianDate()) <= 0;
+        return julianSide
+                ? JulianCalendarDateConverter.daysInMonth(year, month)
+                : GregorianCalendarDateConverter.daysInMonth(year, month);
     }
 
     private HistoricalDate rebind(HistoricalDate date) {
